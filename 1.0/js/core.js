@@ -54,6 +54,16 @@ const SFX = {
   win(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){ tone(f,0.22,'triangle',0.055,80); }, i*130); }); }
 };
 
+/* ---------------- 全局状态 ---------------- */
+let state = 'boot';       // boot | platform | shop | game | result | thanks
+let pmode = 'desktop';    // 当前操作方式
+let G = null;             // 当前局
+let paused = false;       // 面板级冻结
+let devType = 'desktop';  // 设备检测结果
+const pointer = { x:W/2, y:H/2, down:false };
+const keys = Object.create(null);
+const edge = { dodge:false, q:false, e:false, use:false };
+
 /* ---------------- 画布 ---------------- */
 const cv = $('#cv');
 const ctx = cv.getContext('2d');
@@ -66,24 +76,20 @@ function resize(){
   cv.style.width = Math.round(W * s) + 'px';
   cv.style.height = Math.round(H * s) + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  document.documentElement.style.setProperty('--s', s);
+  const portrait = window.innerHeight > window.innerWidth;
+  const hint = document.getElementById('rotateHint');
+  if(hint) hint.classList.toggle('on', pmode === 'mobile' && portrait && window.innerWidth < 900);
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', function(){ setTimeout(resize, 120); });
 resize();
 
 function toWorld(e){
   const r = cv.getBoundingClientRect();
   return { x:(e.clientX - r.left) * (W / r.width), y:(e.clientY - r.top) * (H / r.height) };
 }
-
-/* ---------------- 全局状态 ---------------- */
-let state = 'boot';       // boot | platform | shop | game | result | thanks
-let pmode = 'desktop';    // 当前操作方式
-let G = null;             // 当前局
-let paused = false;       // 面板级冻结
-let devType = 'desktop';  // 设备检测结果
-const pointer = { x:W/2, y:H/2, down:false };
-const keys = Object.create(null);
-const edge = { dodge:false, q:false, e:false, use:false };
 
 /* ---------------- 屏幕切换 ---------------- */
 function showScreen(id){
