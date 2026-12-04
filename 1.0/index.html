@@ -163,31 +163,32 @@
   </div>
 </div>
 
-<!-- HUD -->
-<div id="hud">
-  <div class="night" id="hudNight">第 1 夜</div>
-  <div class="hpwrap"><div class="hpbar" id="hudHp"></div></div>
-  <div class="hptxt" id="hudHpTxt">100 / 100</div>
-  <div class="silver" id="hudSilver">银元 0</div>
-  <div class="weap" id="hudWeap">砍刀</div>
-  <div class="skills" id="hudSkills"></div>
-  <div id="pauseBtn">Ⅱ</div>
-</div>
+<!-- UI 层：与画布同比缩放，避免黑边错位 -->
+<div id="layer">
+  <div id="hud">
+    <div class="night" id="hudNight">第 1 夜</div>
+    <div class="hpwrap"><div class="hpbar" id="hudHp"></div></div>
+    <div class="hptxt" id="hudHpTxt">100 / 100</div>
+    <div class="silver" id="hudSilver">银元 0</div>
+    <div class="weap" id="hudWeap">砍刀</div>
+    <div class="skills" id="hudSkills"></div>
+    <div id="pauseBtn">Ⅱ</div>
+  </div>
 
-<!-- 触屏 -->
-<div id="touch">
-  <div class="tbtn" id="tDodge">闪避</div>
-  <div class="tbtn" id="tSkillQ">—</div>
-  <div class="tbtn" id="tSkillE">—</div>
-  <div class="tbtn" id="tUse">开箱</div>
-</div>
+  <div id="touch">
+    <div class="tbtn" id="tDodge">闪避</div>
+    <div class="tbtn" id="tSkillQ">—</div>
+    <div class="tbtn" id="tSkillE">—</div>
+    <div class="tbtn" id="tUse">开箱</div>
+  </div>
 
-<!-- 教程 -->
-<div id="tut">
-  <div class="sk" id="tutSkip">跳过教程</div>
-  <div class="st" id="tutStep">教程 1 / 3</div>
-  <div class="tx" id="tutText"></div>
+  <div id="tut">
+    <div class="sk" id="tutSkip">跳过教程</div>
+    <div class="st" id="tutStep">教程 1 / 3</div>
+    <div class="tx" id="tutText"></div>
+  </div>
 </div>
+<div id="rotateHint">建议横屏游玩 · 竖屏时按键偏小</div>
 
 <script src="js/data.js"></script>
 <script src="js/core.js"></script>
