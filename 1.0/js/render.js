@@ -85,6 +85,13 @@ function drawWorld(){
     ctx.fillStyle = '#d9a04a';
     ctx.beginPath(); ctx.arc(l[0], l[1], 4, 0, TAU); ctx.fill();
   }
+
+  // 暗角
+  const vg = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.35, W/2, H/2, Math.max(W,H)*0.72);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(0,0,0,.55)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
 }
 
 function drawPlayer(){
