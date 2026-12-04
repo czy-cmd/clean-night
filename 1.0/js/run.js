@@ -175,9 +175,9 @@ function spawnEnemy(type){
   const k = 1 + (G.night - 1) * 0.15;
   const hpMul = ST ? ST.enemyHpMul : 1;
   const table = {
-    melee:  { hp:42, spd:104, dmg:9,  r:15, color:'#b4473c' },
+    melee:  { hp:42, spd:104, dmg:7,  r:15, color:'#b4473c' },
     gunner: { hp:30, spd:74,  dmg:7,  r:14, color:'#c07a3a' },
-    dog:    { hp:22, spd:120, dmg:11, r:12, color:'#8f4b6b' }
+    dog:    { hp:22, spd:120, dmg:9,  r:12, color:'#8f4b6b' }
   };
   const b = table[type];
   G.enemies.push({
@@ -269,7 +269,7 @@ function nextNight(){
   if(G.night > G.totalNights){ showResult(true); return; }
 
   // 局内黑市：每 3–4 夜随机一次，Boss 夜前不出现
-  if(G.night >= G.nextMarket && G.night < G.totalNights){
+  if(G.night >= G.nextMarket && G.night < G.totalNights && G.silver >= 40){
     G.marketCount++;
     G.nextMarket = G.night + randi(3, 4);
     beginNight();
