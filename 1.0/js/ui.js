@@ -73,6 +73,7 @@ function applyPlatform(mode){
   pmode = mode;
   SAVE.setPlatform(mode);
   setTouch(mode === 'mobile');
+  resize();   // 刷新横屏提示与缩放
   if(SAVE.tutorialDone()) openShop();
   else startRun();
 }
