@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080a0d">
+<meta name="description" content="码头·清夜 —— 清夜开堂，天亮收尸。俯视角手动攻击 Roguelite。">
+<title>码头·清夜</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage"><canvas id="cv"></canvas></div>
+
+<!-- Boot -->
+<div class="screen on" id="boot">
+  <div class="logo">码头·清夜</div>
+  <div class="sub">v1.0-snapshot 1</div>
+  <div class="barwrap"><div id="bootBar"></div></div>
+  <div class="tip">清夜开堂，天亮收尸</div>
+</div>
+
+<!-- 平台选择 -->
+<div class="screen" id="platform">
+  <div class="ptitle">码头·清夜</div>
+  <div class="psub">选择操作方式</div>
+  <div class="opts">
+    <div class="opt" id="optMobile" data-mode="mobile">
+      <div class="rec hidden">推荐</div>
+      <div class="ic">◍</div>
+      <div class="nm">移动端</div>
+      <div class="ds">触屏操作<br>左摇杆 / 右点击 / 圆钮</div>
+    </div>
+    <div class="opt" id="optDesktop" data-mode="desktop">
+      <div class="rec hidden">推荐</div>
+      <div class="ic">⌨</div>
+      <div class="nm">电脑端</div>
+      <div class="ds">键鼠操作<br>WASD / 左键 / 空格 / QE</div>
+    </div>
+  </div>
+  <div class="tagline" id="platHint"></div>
+</div>
+
+<!-- 通用确认 -->
+<div class="screen" id="modal">
+  <div class="panel">
+    <div class="ptitle" id="modalTitle">提示</div>
+    <div class="psub" id="modalBody"></div>
+    <div class="thin"></div>
+    <div class="row">
+      <button class="btn" id="modalYes">确定</button>
+      <button class="btn ghost" id="modalNo">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 铺子 -->
+<div class="screen" id="shop">
+  <div class="panel">
+    <div class="topbar">
+      <div>
+        <div class="ptitle" style="text-align:left;font-size:22px;">清夜铺子</div>
+        <div class="psub" style="text-align:left;margin-top:6px;">买不买都行，开堂就走</div>
+      </div>
+      <div style="text-align:right">
+        <div class="money-tag">夜钱 <b id="shopMoney">0</b></div>
+        <div class="best" id="shopBest">历史最佳：—</div>
+      </div>
+    </div>
+    <div class="weapons" id="shopWeapons"></div>
+    <div class="cols" id="shopCols"></div>
+    <div class="shopfoot">
+      <button class="btn ghost" id="shopMode">切换操作方式</button>
+      <button class="btn gold" id="shopGo">开堂</button>
+    </div>
+  </div>
+</div>
+
+<!-- 暂停 -->
+<div class="screen" id="pause">
+  <div class="panel">
+    <div class="ptitle">暂停</div>
+    <div class="psub">清夜开堂，天亮收尸</div>
+    <div class="thin"></div>
+    <div class="col">
+      <button class="btn gold" id="pResume">继续游戏</button>
+      <button class="btn" id="pAbout">关于</button>
+      <button class="btn danger" id="pEnd">结束游戏</button>
+    </div>
+  </div>
+</div>
+
+<!-- 关于 -->
+<div class="screen" id="about">
+  <div class="panel" style="max-width:520px">
+    <div class="ptitle">码头·清夜</div>
+    <div class="psub">清夜开堂，天亮收尸</div>
+    <div class="thin"></div>
+    <div class="abouttxt">
+      版本：v1.0-snapshot 1<br>
+      类型：俯视角手动攻击 Roguelite<br>
+      每局 7–12 夜，最后一夜不告诉你<br><br>
+      <span class="hl">电脑端</span>：WASD 移动 / 鼠标左键攻击 / 空格闪避 / Q E 技能 / F 开箱 / ESC 暂停<br><br>
+      <span class="hl">移动端</span>：左半屏摇杆 / 右半屏点击攻击 / 右下圆钮闪避与技能<br><br>
+      说明：暂停时玩家、敌人、子弹、技能冷却、计时全部冻结；本作不设主菜单，也不告诉你总关数。
+    </div>
+    <div class="thin"></div>
+    <div class="row"><button class="btn" id="aboutClose">关闭</button></div>
+  </div>
+</div>
+
+<!-- 结束确认 -->
+<div class="screen" id="confirmEnd">
+  <div class="panel">
+    <div class="ptitle" style="font-size:20px">确定结束本局？</div>
+    <div class="psub">本局夜钱仍会结算</div>
+    <div class="thin"></div>
+    <div class="row">
+      <button class="btn danger" id="ceYes">结束</button>
+      <button class="btn ghost" id="ceNo">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 宝箱 / 黑市 -->
+<div class="screen" id="pick">
+  <div class="panel" style="max-width:min(94vw,760px)">
+    <div class="ptitle" id="pickTitle">宝箱</div>
+    <div class="psub" id="pickSub">三选一</div>
+    <div class="choices" id="pickChoices"></div>
+  </div>
+</div>
+
+<!-- 结算 -->
+<div class="screen" id="result">
+  <div class="panel" style="min-width:min(92vw,520px)">
+    <div style="text-align:center">
+      <div class="head" id="resHead">倒在第 1 夜</div>
+      <div id="resRateWrap" class="hidden">
+        <div class="ratelbl" style="margin-top:20px">清夜评级</div>
+        <div class="rate" id="resRate">S</div>
+      </div>
+      <div class="stats" id="resStats"></div>
+      <div class="money" id="resMoney"></div>
+    </div>
+    <div class="thin"></div>
+    <div class="row">
+      <button class="btn gold" id="resAgain">再来一夜</button>
+      <button class="btn" id="resMode">切换操作方式</button>
+      <button class="btn ghost" id="resDone">收工</button>
+    </div>
+  </div>
+</div>
+
+<!-- 收工 -->
+<div class="screen" id="thanks">
+  <div class="panel" style="background:transparent;border:none;box-shadow:none">
+    <div style="text-align:center">
+      <div class="ptitle" style="font-size:34px">收工</div>
+      <div class="psub" style="margin-top:16px">天亮收尸，改日再来</div>
+      <div class="thin" style="margin:28px auto;width:200px"></div>
+      <div class="row"><button class="btn ghost" id="thanksBack">回到码头</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="night" id="hudNight">第 1 夜</div>
+  <div class="hpwrap"><div class="hpbar" id="hudHp"></div></div>
+  <div class="hptxt" id="hudHpTxt">100 / 100</div>
+  <div class="silver" id="hudSilver">银元 0</div>
+  <div class="weap" id="hudWeap">砍刀</div>
+  <div class="skills" id="hudSkills"></div>
+  <div id="pauseBtn">Ⅱ</div>
+</div>
+
+<!-- 触屏 -->
+<div id="touch">
+  <div class="tbtn" id="tDodge">闪避</div>
+  <div class="tbtn" id="tSkillQ">—</div>
+  <div class="tbtn" id="tSkillE">—</div>
+  <div class="tbtn" id="tUse">开箱</div>
+</div>
+
+<!-- 教程 -->
+<div id="tut">
+  <div class="sk" id="tutSkip">跳过教程</div>
+  <div class="st" id="tutStep">教程 1 / 3</div>
+  <div class="tx" id="tutText"></div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/run.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/input.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
