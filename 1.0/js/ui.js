@@ -263,7 +263,7 @@ function openChestPanel(isTut){
 }
 
 function openMarket(){
-  if(!G) return;
+  if(!G || G.silver < 40) return;   // 一件都买不起就不摆摊
   paused = true;
   const opts = [
     { tag:'黑市', name:'疗伤', desc:'回复 45 点 HP', cost:40,
@@ -418,6 +418,12 @@ function updateHud(){
     const nm = el.querySelector('.sn');
     const mask = el.querySelector('.cdmask');
     let lv = el.querySelector('.lv');
+    let cd = el.querySelector('.cdtxt');
+    if(!cd){
+      cd = document.createElement('div');
+      cd.className = 'cdtxt';
+      el.appendChild(cd);
+    }
 
     if(s){
       el.classList.remove('empty');
@@ -429,10 +435,12 @@ function updateHud(){
       }
       lv.textContent = s.lvl > 1 ? '2' : '';
       mask.style.transform = 'scaleY(' + clamp(s.cd / SKILLS[s.id].cd, 0, 1) + ')';
+      cd.textContent = s.cd > 0.05 ? Math.ceil(s.cd) : '';
     } else {
       el.classList.add('empty');
       nm.textContent = '空';
       mask.style.transform = 'scaleY(0)';
+      cd.textContent = '';
       if(lv) lv.textContent = '';
     }
   }
