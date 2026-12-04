@@ -27,7 +27,7 @@ function hitPlayer(dmg){
   if(!G || G.iframe > 0 || G.over) return;
   G.hp -= dmg;
   G.damageTaken++;
-  G.iframe = 0.32;
+  G.iframe = 0.42;
   shake(5, 0.16);
   SFX.hurt();
   burst(G.x, G.y, '#e0574a', 8, 190, 2.4);
@@ -312,7 +312,7 @@ function updateEnemies(dt){
         e.y += n.y * e.spd * dt;
       }
       e.atkCd -= dt;
-      if(d < e.r + G.r + 2 && e.atkCd <= 0){ e.atkCd = 1.1; hitPlayer(e.dmg); }
+      if(d < e.r + G.r + 2 && e.atkCd <= 0){ e.atkCd = 1.25; hitPlayer(e.dmg); }
     } else if(e.type === 'gunner'){
       const d = dist(e, G);
       const n = norm(G.x-e.x, G.y-e.y);
