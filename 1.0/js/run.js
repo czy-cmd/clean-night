@@ -336,17 +336,14 @@ function tutDone(){
 function nextNight(){
   if(!G || G.over || paused) return;
   if(!G.cleared && !G.tut) return;      // 没清场不能跳过
-  // 场上有没开的箱子：第一次按 L 只提示，3.2 秒内再按一次就走（箱子丢掉）
-  if(G.chest && !G.chestOpened){
-    const fresh = G.skipChestWarn && (G.time - (G.skipChestAt || 0)) < 3.2;
-    if(!fresh){
-      G.skipChestWarn = true;
-      G.skipChestAt = G.time;
-      addText(G.x, G.y - 78, '宝箱没开 · 再按一次 L 直接过夜', '#e8b46a', 15);
-      burst(G.x, G.y - 40, '#e8b46a', 6, 120, 1.8, { noRing:true });
-      if(typeof updateHud === 'function') updateHud();
-      return;
-    }
+  // 场上有没开的箱子：第一次按 L 只提示，再按一次就走（箱子留在原地丢掉）
+  // 这里不设时间窗：玩家读完提示再按常常超过几秒，设窗会让人以为"按了没反应"
+  if(G.chest && !G.chestOpened && !G.skipChestWarn){
+    G.skipChestWarn = true;
+    addText(G.x, G.y - 78, '宝箱没开 · 再按一次 L 直接过夜', '#e8b46a', 15);
+    burst(G.x, G.y - 40, '#e8b46a', 6, 120, 1.8, { noRing:true });
+    if(typeof updateHud === 'function') updateHud();
+    return;
   }
   G.night++;
   if(G.night > G.totalNights){ showResult(true); return; }

@@ -967,11 +967,9 @@ function updateHud(){
     const show = !!G.cleared && !paused && !G.over;
     nh.classList.toggle('on', show);
     if(G.chest && !G.chestOpened){
-      // 只有 3.2 秒的提示窗口内才算「再按就过夜」，过期后回到普通文案，与实际行为一致
-      const fresh = G.skipChestWarn && (G.time - (G.skipChestAt || 0)) < 3.2;
       nh.textContent = (pmode === 'mobile')
-        ? (fresh ? '再点一次 · 过夜' : '宝箱未开 · 点此过夜')
-        : (fresh ? '再按 L · 过夜' : '宝箱未开 · F 开 / L 过夜');
+        ? (G.skipChestWarn ? '再点一次 · 过夜' : '宝箱未开 · 点此过夜')
+        : (G.skipChestWarn ? '再按 L · 过夜' : '宝箱未开 · F 开 / L 过夜');
     } else {
       nh.textContent = (pmode === 'mobile') ? '点这里 · 下一夜' : '按 L · 下一夜';
     }
