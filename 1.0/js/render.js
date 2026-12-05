@@ -79,7 +79,7 @@ function render(){
 
   if(G && (state === 'game' || state === 'result')){
     drawSpikes(cam);
-    if(G.chest) drawChest(G.chest, cam, false, t);
+    for(let ci = 0; ci < G.chests.length; ci++) drawChest(G.chests[ci], cam, false, t);
     if(G.tutChest) drawChest(G.tutChest, cam, true, t);
     if(G.tut && G.tut.step === 0) drawTutRing(G.tut.target, cam, t);
     drawPickups(cam);

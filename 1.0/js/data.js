@@ -145,7 +145,8 @@ const CHEST_TYPES = {
   ancient: { key:'ancient', name:'古老宝箱', hint:'箱子很老，锁是新的', cost:60, hpCost:0,    boost:1, fx:'rare',   sub:'花了 60 银元' },
   cursed:  { key:'cursed',  name:'禁忌宝箱', hint:'箱缝里在渗黑水',     cost:0,  hpCost:0.18, boost:2, fx:'epic',   sub:'割了血才打开' }
 };
-const CHEST_CHANCE = 0.72;
+const CHEST_CHANCE = 0.72;      // 旧「清场出箱」概率（已弃用，保留兼容）
+const CHEST_DROP = 0.6;         // 每个敌人掉箱概率
 
 /* ---------------- 剧情模式（占位，待确认后替换） ---------------- */
 const STORY = {

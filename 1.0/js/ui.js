@@ -503,11 +503,12 @@ function playChestOpen(type, cb){
   }, 1350);
 }
 
-function openChestPanel(isTut, type){
-  if(!G || G.chestOpened) return;
+function openChestPanel(isTut, type, box){
+  if(!G) return;
+  if(!isTut && !box) return;
   if(isTut){ doOpenChest(isTut, 'normal'); return; }
 
-  const t = type || (G.chest && G.chest.type) || 'normal';
+  const t = type || (box && box.type) || 'normal';
   const def = CHEST_TYPES[t];
 
   // 古老宝箱：先付银元
@@ -521,14 +522,14 @@ function openChestPanel(isTut, type){
     paused = true;
     openModal(def.name,
       '开它要割自己的血（' + Math.round(def.hpCost*100) + '% 上限）。里面的东西也更好。',
-      '还是开', function(){ doOpenChest(isTut, t); },
+      '还是开', function(){ doOpenChest(isTut, t, box); },
       '算了', function(){ showScreen(null); paused = false; });
     return;
   }
-  doOpenChest(isTut, t);
+  doOpenChest(isTut, t, box);
 }
 
-function doOpenChest(isTut, t){
+function doOpenChest(isTut, t, box){
   const def = CHEST_TYPES[t];
   paused = true;
 
@@ -546,9 +547,10 @@ function doOpenChest(isTut, t){
       if(isTut){
         tutDone();
       } else {
-        G.chestOpened = true;
-        G.chest = null;
+        const bi = G.chests.indexOf(box);
+        if(bi >= 0) G.chests.splice(bi, 1);
         G.cleared = true;
+        if(typeof updateHud === 'function') updateHud();
         if(G.won) showResult(true);
       }
     });
@@ -966,10 +968,11 @@ function updateHud(){
   if(nh){
     const show = !!G.cleared && !paused && !G.over;
     nh.classList.toggle('on', show);
-    if(G.chest && !G.chestOpened){
+    if(G.chests.length){
+      const n = G.chests.length;
       nh.textContent = (pmode === 'mobile')
-        ? (G.skipChestWarn ? '再点一次 · 过夜' : '宝箱未开 · 点此过夜')
-        : (G.skipChestWarn ? '再按 L · 过夜' : '宝箱未开 · F 开 / L 过夜');
+        ? (G.skipChestWarn ? '再点一次 · 过夜' : n + ' 个宝箱未开 · 点此过夜')
+        : (G.skipChestWarn ? '再按 L · 过夜' : n + ' 个宝箱未开 · F 开 / L 过夜');
     } else {
       nh.textContent = (pmode === 'mobile') ? '点这里 · 下一夜' : '按 L · 下一夜';
     }
@@ -986,6 +989,7 @@ function updateHud(){
 
   for(let i=0;i<3;i++){
     const el = box.children[i];
+    if(!el) continue;                     // 空壳环境（无 innerHTML 解析）时直接跳过
     const s = G.skills[i];
     const nm = el.querySelector('.sn');
     const mask = el.querySelector('.cdmask');
@@ -1018,7 +1022,8 @@ function updateHud(){
   }
 
   if(pmode === 'mobile'){
-    const near = (G.chest && Math.abs(G.x - G.chest.x) < 96) || (G.tutChest && Math.abs(G.x - G.tutChest.x) < 96);
+    const nearChest = G.chests.some(function(c){ return Math.abs(G.x - c.x) < 96; });
+    const near = nearChest || (G.tutChest && Math.abs(G.x - G.tutChest.x) < 96);
     $('#tUse').classList.toggle('on', !!near);
     $('#tSkillQ').textContent = G.skills[0] ? SKILLS[G.skills[0].id].name.slice(0,2) : '—';
     $('#tSkillE').textContent = G.skills[1] ? SKILLS[G.skills[1].id].name.slice(0,2) : '—';

@@ -113,6 +113,31 @@ function setPmode(m){
   }
   if(typeof resize === 'function') resize();
 }
+/* ---------------- 换夜黑屏过渡 ---------------- */
+let cutting = false;          // 过渡期间吃掉的输入，避免连按 L 连跳两夜
+function blackout(cb){
+  cutting = true;
+  const el = document.getElementById('fade');
+  if(el) el.classList.add('on');
+  setTimeout(function(){
+    try{ cb(); }
+    finally{
+      if(el) el.classList.remove('on');
+      setTimeout(function(){ cutting = false; }, 320);
+    }
+  }, 300);
+}
+/* 开局只需要「从黑里浮出来」，不用先淡出 */
+function fadeInGame(){
+  const el = document.getElementById('fade');
+  if(!el) return;
+  cutting = true;
+  el.classList.add('on');
+  setTimeout(function(){
+    el.classList.remove('on');
+    setTimeout(function(){ cutting = false; }, 320);
+  }, 40);
+}
 function setHud(on){ $('#hud').classList.toggle('on', !!on); }
 function setTouch(on){
   $('#touch').classList.toggle('on', !!on);

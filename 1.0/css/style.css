@@ -880,3 +880,11 @@ html,body{background:#04090a;color:var(--ink);}
 
 /* 触屏上底部小字抬高，别被武器栏压住 */
 .touch-mode #nextHint{bottom:66px;}
+
+
+/* ---------- 换夜黑屏过渡 ---------- */
+#fade{
+  position:absolute;inset:0;background:#04070a;opacity:0;z-index:70;
+  pointer-events:none;transition:opacity .30s ease;
+}
+#fade.on{opacity:1;}

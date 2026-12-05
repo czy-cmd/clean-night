@@ -74,7 +74,6 @@ function startRun(mode){
     ghosts: [],
     marketUsed: false,
     bonus: { dmg:1, dr:0, maxHp:0 },
-    chestType: null,
     weapons: wlist,
     wIndex: wi,
     night: 1,
@@ -116,8 +115,7 @@ function startRun(mode){
     time: 0,
     skills: [null, null, null],
     tut: null,
-    chest: null,
-    chestOpened: false,
+    chests: [],          // 一夜可以掉多个宝箱
     dummy: null,
     tutChest: null,
     boss: null,
@@ -152,6 +150,8 @@ function startRun(mode){
   setHud(true);
   setTouch(pmode === 'mobile');
 
+  fadeInGame();
+
   if(!SAVE.tutorialDone()){
     G.tut = { step:0, dodged:false, target:{ x: G.x + 300, y: GROUND } };
     G.dummy = { x: G.x + 520, y: GROUND, h: 58, r:16, hp:1, flash:0 };
@@ -179,8 +179,7 @@ function topUpAllies(){
 
 /* ---------------- 夜循环 ---------------- */
 function beginNight(){
-  G.chest = null;
-  G.chestOpened = false;
+  G.chests.length = 0;
   G.skipChestWarn = false;
   G.swing = null;
   G.spikes.length = 0;
@@ -188,8 +187,8 @@ function beginNight(){
   G.bullets.length = 0;
   G.enemies.length = 0;
 
-  // 每夜回到码头中段
-  G.x = WORLD_W * 0.5;
+  // 每夜从码头最右侧进场
+  G.x = WORLD_W - 200;
   G.y = GROUND;
   G.vx = 0; G.vy = 0;
   G.onGround = true; G.facing = 1;
@@ -207,7 +206,6 @@ function beginNight(){
     G.bannerT = 1.2;
   }
   G.clearT = 0;
-  G.chestType = null;
   G.marketUsed = false;
   G.cleared = false;
   if(G.ghosts) G.ghosts.length = 0;
@@ -334,17 +332,23 @@ function tutDone(){
 
 /* ---------------- 下一夜 ---------------- */
 function nextNight(){
-  if(!G || G.over || paused) return;
+  if(!G || G.over || paused || cutting) return;
   if(!G.cleared && !G.tut) return;      // 没清场不能跳过
-  // 场上有没开的箱子：第一次按 L 只提示，再按一次就走（箱子留在原地丢掉）
+  // 场上还有没开的箱子：第一次按 L 只提示，再按一次就走（箱子留在原地丢掉）
   // 这里不设时间窗：玩家读完提示再按常常超过几秒，设窗会让人以为"按了没反应"
-  if(G.chest && !G.chestOpened && !G.skipChestWarn){
+  if(G.chests.length && !G.skipChestWarn){
     G.skipChestWarn = true;
-    addText(G.x, G.y - 78, '宝箱没开 · 再按一次 L 直接过夜', '#e8b46a', 15);
+    addText(G.x, G.y - 78, '还有 ' + G.chests.length + ' 个箱子没开 · 再按一次 L 直接过夜', '#e8b46a', 15);
     burst(G.x, G.y - 40, '#e8b46a', 6, 120, 1.8, { noRing:true });
     if(typeof updateHud === 'function') updateHud();
     return;
   }
+
+  blackout(advanceNight);
+}
+
+/* 真正的换夜（在黑屏里执行） */
+function advanceNight(){
   G.night++;
   if(G.night > G.totalNights){ showResult(true); return; }
 

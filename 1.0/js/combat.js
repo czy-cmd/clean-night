@@ -131,9 +131,9 @@ function killEnemy(e){
         if(G && G.won && !G.over && state === 'game') showResult(true);
       }, 1500);
     } else {
-      // 无尽：Boss 只是这一夜的最后一件事，清场后等 L
+      // 无尽：Boss 只是这一夜的最后一件事，清场后等 L；必掉一个古老箱
       G.cleared = true;
-      G.chest = { x: clamp(e.x, AR.x + 60, AR.r - 60), y: GROUND, r: 22, type: 'ancient' };
+      dropChest(e.x, e.y, 'ancient');
     }
     return;
   }
@@ -147,6 +147,9 @@ function killEnemy(e){
   const gain = Math.max(1, Math.round((e.type === 'dog' ? 2 : 3) * ST.silver));
   G.pickups.push({ x:e.x, y:e.y - 20, v:gain, life:14 });
 
+  // 每个敌人 60% 掉一个宝箱，一夜不设上限
+  if(Math.random() < CHEST_DROP) dropChest(e.x, e.y);
+
   if(ST.lifesteal > 0) G.hp = Math.min(G.maxHp, G.hp + ST.lifesteal);
   if(ST.hpPerKill > 0) G.hp = Math.min(G.maxHp, G.hp + ST.hpPerKill);
 
@@ -155,23 +158,37 @@ function killEnemy(e){
   }
 }
 
-/* 清场：可能出箱，底部亮起「下一夜」小字 */
+/* 清场：只标记清场，底部亮起「下一夜」小字（宝箱改为按击杀掉落） */
 function onCleared(){
   if(G.cleared) return;
   G.cleared = true;
   G.clearT = 0;
+  if(typeof updateHud === 'function') updateHud();
+}
 
-  if(!G.chest){
-    const cx = clamp((G.x + G.facing * 130), AR.x + 60, AR.r - 60);
-    if(Math.random() < CHEST_CHANCE){
-      const r = Math.random();
-      const type = (r < 0.68) ? 'normal' : (r < 0.90 ? 'ancient' : 'cursed');
-      G.chest = { x: cx, y: GROUND, r:22, type: type };
-      const def = CHEST_TYPES[type];
-      addText(G.chest.x, G.chest.y - 64, def.name,
-        type === 'cursed' ? '#b184ff' : (type === 'ancient' ? '#7fc8aa' : '#e8b46a'), 15);
-    }
+/* ---------------- 宝箱掉落 ---------------- */
+function pickChestType(){
+  const r = Math.random();
+  return (r < 0.68) ? 'normal' : (r < 0.90 ? 'ancient' : 'cursed');
+}
+
+function dropChest(x, y, type){
+  if(!G) return;
+  const t = type || pickChestType();
+  let cx = clamp(x + rand(-36, 36), AR.x + 60, AR.r - 60);
+  // 别和已有的箱子叠在一起
+  for(let k = 0; k < 8; k++){
+    const clash = G.chests.some(function(c){ return Math.abs(c.x - cx) < 54; });
+    if(!clash) break;
+    cx = clamp(cx + (cx >= x ? 60 : -60), AR.x + 60, AR.r - 60);
   }
+  G.chests.push({ x: cx, y: GROUND, r: 22, type: t });
+
+  const def = CHEST_TYPES[t];
+  addText(cx, GROUND - 64, def.name,
+    t === 'cursed' ? '#b184ff' : (t === 'ancient' ? '#7fc8aa' : '#e8b46a'), 15);
+  burst(cx, GROUND - 20, '#e8b46a', 5, 90, 1.6, { noRing:true });
+  if(typeof updateHud === 'function') updateHud();
 }
 
 /* ---------------- 挥刀 / 格挡 ---------------- */

@@ -8,7 +8,13 @@ const attackState = { active:false, id:null, held:false, x:0, y:0 };
 
 function tryInteract(){
   if(!G || state !== 'game' || paused || G.over) return;
-  if(G.chest && Math.abs(G.x - G.chest.x) < 96 && G.y > GROUND - 70){ openChestPanel(false); return; }
+  // 就近开箱：场上可能同时有好几个
+  let near = null, best = 96;
+  for(let i = 0; i < G.chests.length; i++){
+    const d = Math.abs(G.x - G.chests[i].x);
+    if(d < best){ best = d; near = G.chests[i]; }
+  }
+  if(near && G.y > GROUND - 70){ openChestPanel(false, null, near); return; }
   if(G.tutChest && Math.abs(G.x - G.tutChest.x) < 96 && G.y > GROUND - 70){ edge.use = true; }
 }
 
@@ -60,6 +66,7 @@ function setupInput(){
   /* ---------- 键盘 ---------- */
   window.addEventListener('keydown', function(e){
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code) >= 0) e.preventDefault();
+    if(cutting) return;                     // 换夜黑屏期间不收输入
     keys[e.code] = true;
 
     // ESC：一律走一条清楚的返回路径
@@ -130,7 +137,7 @@ function setupInput(){
 
   /* ---------- 指针（移动端） ---------- */
   document.addEventListener('pointerdown', function(e){
-    if(state !== 'game' || paused || !G || G.over) return;
+    if(state !== 'game' || paused || cutting || !G || G.over) return;
     if(pmode !== 'mobile') return;
     if(e.target.closest && e.target.closest('.tbtn')) return;
     audioInit();
@@ -196,7 +203,7 @@ function setupInput(){
       ev.stopPropagation();
       ev.preventDefault();
       audioInit();
-      if(state === 'game' && !paused && G && !G.over) fn();
+      if(state === 'game' && !paused && !cutting && G && !G.over) fn();
     });
   }
   bindBtn('#tDodge', function(){ edge.dodge = true; });
@@ -210,6 +217,7 @@ function setupInput(){
 
   $('#pauseBtn').addEventListener('pointerdown', function(ev){
     ev.stopPropagation();
+    if(cutting) return;
     audioInit();
     openPause();
   });
