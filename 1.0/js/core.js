@@ -28,7 +28,7 @@ function audioInit(){
   if(AC && AC.state === 'suspended') AC.resume();
 }
 function tone(freq, dur, type, vol, slide){
-  if(!AC) return;
+  if(!AC || !sfxOn) return;
   const t = AC.currentTime;
   const o = AC.createOscillator(), g = AC.createGain();
   o.type = type || 'square';
@@ -39,6 +39,8 @@ function tone(freq, dur, type, vol, slide){
   o.connect(g); g.connect(AC.destination);
   o.start(t); o.stop(t + dur + 0.03);
 }
+let sfxOn = true, shakeOn = true;
+
 const SFX = {
   hit(){ tone(200, 0.05, 'square', 0.03, -80); },
   crit(){ tone(520, 0.07, 'square', 0.035, -260); },
@@ -54,6 +56,11 @@ const SFX = {
   win(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){ tone(f,0.22,'triangle',0.055,80); }, i*130); }); }
 };
 
+function setAudioOpts(sfx, shakeOpt){
+  sfxOn = !!sfx;
+  shakeOn = !!shakeOpt;
+}
+
 /* ---------------- 全局状态 ---------------- */
 let state = 'boot';       // boot | platform | shop | game | result | thanks
 let pmode = 'desktop';    // 当前操作方式
@@ -62,7 +69,7 @@ let paused = false;       // 面板级冻结
 let devType = 'desktop';  // 设备检测结果
 const pointer = { x:W/2, y:H/2, down:false };
 const keys = Object.create(null);
-const edge = { dodge:false, q:false, e:false, use:false };
+const edge = { dodge:false, sk1:false, sk2:false, sk3:false, use:false, jump:false };
 
 /* ---------------- 画布 ---------------- */
 const cv = $('#cv');
@@ -96,6 +103,15 @@ function showScreen(id){
   const all = document.querySelectorAll('.screen');
   for(let i=0;i<all.length;i++) all[i].classList.remove('on');
   if(id) $('#'+id).classList.add('on');
+}
+/* 操作方式切换：body 挂 .touch-mode，样式据此重排 HUD（不能只靠 max-width 媒体查询，
+   横屏手机宽度常 >760，媒体查询根本不命中） */
+function setPmode(m){
+  pmode = (m === 'mobile') ? 'mobile' : 'desktop';
+  if(document.body && document.body.classList){
+    document.body.classList.toggle('touch-mode', pmode === 'mobile');
+  }
+  if(typeof resize === 'function') resize();
 }
 function setHud(on){ $('#hud').classList.toggle('on', !!on); }
 function setTouch(on){

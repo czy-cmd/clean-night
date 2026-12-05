@@ -1,5 +1,5 @@
 /* =========================================================
-   一局：构筑结算、开局、夜循环、刷怪、教程
+   一局：构筑结算、开局、夜循环、刷怪、教程（横版）
    ========================================================= */
 "use strict";
 
@@ -33,12 +33,19 @@ function computeStats(){
   st.move *= Math.pow(1.12, n('turf_alley'));
   st.regen += 1.2 * n('turf_tea');
   st.hpAdd += 15 * n('turf_order');
+
+  // 局内一次性强化（宝箱 / 黑市）
+  if(G && G.bonus){
+    st.dmg *= G.bonus.dmg;
+    st.hpAdd += G.bonus.maxHp;
+  }
   return st;
 }
 
 /* ---------------- 开局 ---------------- */
-function startRun(){
+function startRun(mode){
   audioInit();
+  mode = mode || 'stage';
   const startCards = SAVE.startCards();
   const ups = SAVE.upgrades();
   const unlocked = SAVE.skills();
@@ -46,37 +53,73 @@ function startRun(){
   const cards = {};
   startCards.forEach(function(id){ cards[id] = (cards[id] || 0) + 1; });
 
+  const ownedW = (SAVE.weapons() || []).filter(function(k){ return WEAPONS[k]; });
+  const wlist = ownedW.length ? ownedW : ['knife'];
+  let wi = wlist.indexOf(SAVE.weapon());
+  if(wi < 0) wi = 0;
+
   G = {
     cards: cards,
+    mode: mode,
+    story: { obey:0, defy:0 },
+    hitstop: 0,
+    hurtT: 0,
+    clearT: 0,
+    cleared: false,
+    items: new Array(ITEM_SLOTS).fill(null),
+    itemSel: 0,
+    flash: 0,
+    squash: 1,
+    ghosts: [],
+    marketUsed: false,
+    bonus: { dmg:1, dr:0, maxHp:0 },
+    chestType: null,
+    weapons: wlist,
+    wIndex: wi,
     night: 1,
-    totalNights: randi(7, 12),
+    totalNights: (mode === 'story') ? STORY.nights : Infinity,
     maxHp: 100,
     hp: 100,
-    x: AR.x + AR.w/2,
-    y: AR.b - 110,
-    r: 13,
-    speed: 180,
-    aim: { x:0, y:-1 },
+
+    /* 横版：x 为世界横坐标，y 为脚底 */
+    x: WORLD_W * 0.5,
+    y: GROUND,
+    vx: 0, vy: 0,
+    r: 14,
+    h: 54,
+    facing: 1,
+    speed: 300,
+    onGround: true,
+    jumpsLeft: 1,
+    jumpBuf: 0,
+    coyote: 0,
+    airDash: false,
+
+    aim: { x:1, y:0 },
     atkCd: 0,
+    swing: null,
+    blockT: 0,
     dodgeCd: 0,
     iframe: 0,
     dashT: 0,
-    dashDir: { x:0, y:-1 },
-    weapon: SAVE.weapon(),
+    dashDir: 1,
+
+    cam: { x: WORLD_W * 0.5 - W/2, y: 0 },
+
+    weapon: wlist[wi],
     enemies: [], bullets: [], ebullets: [], allies: [],
     pickups: [], parts: [], texts: [], spikes: [],
     silver: 0, kills: 0, damageTaken: 0,
     usedRevive: false,
     reviveLeft: ups.indexOf('up_revive') >= 0 ? 1 : 0,
     time: 0,
-    skills: [null, null],
+    skills: [null, null, null],
     tut: null,
     chest: null,
     chestOpened: false,
     dummy: null,
     tutChest: null,
     boss: null,
-    slash: null,
     won: false,
     over: false,
     banner: null,
@@ -86,17 +129,19 @@ function startRun(){
     streak: 0,
     streakT: 0,
     nextMarket: randi(3, 4),
-    marketCount: 0
+    marketCount: 0,
+    rainT: 0
   };
 
   ST = computeStats();
+  G.items[0] = { id:'bomb', n:1 };     // 开局带一颗炸弹，先会用再谈别的
 
   const baseMax = 100 + (ups.indexOf('up_hp') >= 0 ? 20 : 0);
   G.maxHp = baseMax + ST.hpAdd;
   G.hp = G.maxHp;
 
   // 已解锁技能自动装配
-  unlocked.slice(0, 2).forEach(function(id, i){
+  unlocked.slice(0, 3).forEach(function(id, i){
     if(SKILLS[id]) G.skills[i] = { id:id, lvl:1, cd:0 };
   });
 
@@ -107,25 +152,27 @@ function startRun(){
   setTouch(pmode === 'mobile');
 
   if(!SAVE.tutorialDone()){
-    G.tut = { step:0, dodged:false, target:{ x: AR.x + AR.w*0.34, y: AR.y + AR.h*0.5 } };
-    G.dummy = { x: AR.x + AR.w*0.62, y: AR.y + AR.h*0.42, r:16, hp:1, flash:0 };
-    G.tutChest = { x: AR.x + AR.w*0.78, y: AR.y + AR.h*0.72, r:18 };
+    G.tut = { step:0, dodged:false, target:{ x: G.x + 300, y: GROUND } };
+    G.dummy = { x: G.x + 520, y: GROUND, h: 58, r:16, hp:1, flash:0 };
+    G.tutChest = { x: G.x + 760, y: GROUND, r:20 };
     startTutorial();
+  } else if(mode === 'story'){
+    storyBeat();
   } else {
     beginNight();
   }
 }
 
 /* ---------------- 帮手 ---------------- */
-function makeAlly(x, y, life){
-  return { x:x, y:y, r:10, hp:40, life:life, atkCd:0, flash:0 };
+function makeAlly(x, life){
+  return { x:x, y:GROUND, r:12, h:46, hp:40, life:life, atkCd:0, flash:0, facing:1 };
 }
 function topUpAllies(){
   if(!ST) return;
   let alive = 0;
   for(let i=0;i<G.allies.length;i++) if(G.allies[i].life > 100) alive++;
   for(let i=alive;i<ST.allyCount;i++){
-    G.allies.push(makeAlly(G.x + rand(-40,40), G.y + rand(-40,40), 999));
+    G.allies.push(makeAlly(G.x + rand(-60,60), 999));
   }
 }
 
@@ -133,13 +180,22 @@ function topUpAllies(){
 function beginNight(){
   G.chest = null;
   G.chestOpened = false;
-  G.slash = null;
+  G.swing = null;
   G.spikes.length = 0;
   G.ebullets.length = 0;
   G.bullets.length = 0;
   G.enemies.length = 0;
 
-  const isBoss = (G.night === G.totalNights);
+  // 每夜回到码头中段
+  G.x = WORLD_W * 0.5;
+  G.y = GROUND;
+  G.vx = 0; G.vy = 0;
+  G.onGround = true; G.facing = 1;
+  G.cam.x = clamp(G.x - W/2, 0, WORLD_W - W);
+
+  const isBoss = (G.mode === 'story')
+    ? (G.night === G.totalNights)
+    : (G.night % 5 === 0);
   if(isBoss){
     G.banner = '今夜风紧，堂口有人。';
     G.bannerT = 2.4;
@@ -148,6 +204,11 @@ function beginNight(){
     G.banner = '第 ' + G.night + ' 夜';
     G.bannerT = 1.2;
   }
+  G.clearT = 0;
+  G.chestType = null;
+  G.marketUsed = false;
+  G.cleared = false;
+  if(G.ghosts) G.ghosts.length = 0;
 
   if(isBoss){
     spawnBoss();
@@ -162,12 +223,12 @@ function beginNight(){
   topUpAllies();
 }
 
+/* 从镜头外两侧刷 */
 function edgeSpawn(){
-  const side = randi(0,3);
-  if(side === 0) return { x: rand(AR.x+40, AR.r-40), y: AR.y + 26 };
-  if(side === 1) return { x: rand(AR.x+40, AR.r-40), y: AR.b - 26 };
-  if(side === 2) return { x: AR.x + 26, y: rand(AR.y+40, AR.b-40) };
-  return { x: AR.r - 26, y: rand(AR.y+40, AR.b-40) };
+  const left = G.cam.x + rand(-110, -50);
+  const right = G.cam.x + W + rand(50, 110);
+  const x = (Math.random() < 0.5) ? left : right;
+  return { x: clamp(x, AR.x, AR.r), y: GROUND };
 }
 
 function spawnEnemy(type){
@@ -175,31 +236,35 @@ function spawnEnemy(type){
   const k = 1 + (G.night - 1) * 0.15;
   const hpMul = ST ? ST.enemyHpMul : 1;
   const table = {
-    melee:  { hp:42, spd:104, dmg:7,  r:15, color:'#b4473c' },
-    gunner: { hp:30, spd:74,  dmg:7,  r:14, color:'#c07a3a' },
-    dog:    { hp:22, spd:120, dmg:9,  r:12, color:'#8f4b6b' }
+    melee:  { hp:42, spd:104, dmg:8,  r:16, h:54, color:'#b4473c' },
+    gunner: { hp:30, spd:96,  dmg:7,  r:15, h:52, color:'#c07a3a' },
+    dog:    { hp:22, spd:150, dmg:9,  r:13, h:30, color:'#8f4b6b' }
   };
   const b = table[type];
   G.enemies.push({
-    type: type, x:p.x, y:p.y, r:b.r,
+    type: type, x:p.x, y:p.y, r:b.r, h:b.h,
     hp: b.hp * k * hpMul, maxHp: b.hp * k * hpMul,
     spd: b.spd * (1 + (G.night-1)*0.025),
     dmg: b.dmg * (1 + (G.night-1)*0.06),
-    color: b.color, flash:0, kx:0, ky:0,
-    atkCd: rand(0.3,1.2), shotCd: rand(0.8,1.8),
+    color: b.color, flash:0, kx:0,
+    facing: 1,
+    atkCd: rand(0.3,1.2), shotCd: rand(0.9,1.8),
     state:'idle', stateT:0, t:0,
-    chargeCd: rand(1.2,2.4)
+    chargeCd: rand(1.2,2.4),
+    animT: rand(0, 4)
   });
 }
 
 function spawnBoss(){
   const hp = 700 + G.night * 45;
+  const bx = (G.x < WORLD_W*0.5) ? G.x + 460 : G.x - 460;
   G.boss = {
-    type:'boss', x: AR.x + AR.w/2, y: AR.y + 120, r:38,
-    hp: hp, maxHp: hp, spd:78, dmg:18, color:'#7d2f2a',
-    flash:0, kx:0, ky:0,
+    type:'boss', x: clamp(bx, AR.x+80, AR.r-80), y: GROUND, r:44, h:96,
+    hp: hp, maxHp: hp, spd:96, dmg:18, color:'#7d2f2a',
+    flash:0, kx:0, facing:1,
     phase:1, mode:'chase', modeT:2.0,
-    dashT:0, dashDir:{x:0,y:1}, telegraph:0, summoned:false, t:0
+    dashT:0, dashDir:1, telegraph:0, summoned:false, t:0,
+    animT: 0, state:'idle'
   };
   G.enemies.push(G.boss);
 }
@@ -210,6 +275,7 @@ function addCard(id){
   G.cards[id] = (G.cards[id] || 0) + 1;
   const beforeMax = G.maxHp;
   ST = computeStats();
+  G.items[0] = { id:'bomb', n:1 };     // 开局带一颗炸弹，先会用再谈别的
   const baseMax = 100 + (SAVE.upgrades().indexOf('up_hp') >= 0 ? 20 : 0);
   G.maxHp = baseMax + ST.hpAdd;
   if(G.maxHp > beforeMax){
@@ -217,7 +283,7 @@ function addCard(id){
   }
   if(id === 'turf_order') G.hp = Math.min(G.maxHp, G.hp + 15);
   if(id === 'minion_porter' || id === 'minion_swarm'){
-    G.allies.push(makeAlly(G.x + rand(-30,30), G.y + rand(-30,30), 999));
+    G.allies.push(makeAlly(G.x + rand(-40,40), 999));
   }
 }
 
@@ -242,15 +308,15 @@ function updateTutorialText(){
   const st = $('#tutStep'), tx = $('#tutText');
   if(G.tut.step === 0){
     st.textContent = '教程 1 / 3';
-    tx.textContent = mobile ? '左半屏按住拖动，走进那个亮着的圈。' : '用 WASD 走进那个亮着的圈。';
+    tx.textContent = mobile ? '左半屏拖动往右跑，走进那个亮着的圈。' : '用 A / D 走进那个亮着的圈。';
   } else if(G.tut.step === 1){
     st.textContent = '教程 2 / 3';
-    tx.textContent = mobile ? '按住右半屏，朝木桩方向点击攻击，把它打碎。' : '鼠标左键朝木桩攻击，把它打碎。';
+    tx.textContent = mobile ? '走近木桩，点右半屏挥刀，把它劈碎。' : '走近木桩，鼠标左键挥刀，把它劈碎。';
   } else {
     st.textContent = '教程 3 / 3';
     tx.textContent = mobile
-      ? '点右下角「闪避」躲一下（有无敌帧），再走到宝箱旁点「开箱」。'
-      : '按空格闪避一次（有无敌帧），再走到宝箱旁按 F 开箱。';
+      ? '点「闪避」冲一下（冲的瞬间不会被打），再走到宝箱旁点「开箱」。'
+      : '按 Shift 冲刺一下（冲的瞬间不会被打），再走到宝箱旁按 F 开箱。';
   }
 }
 function tutDone(){
@@ -260,13 +326,27 @@ function tutDone(){
   G.tutChest = null;
   $('#tut').classList.remove('on');
   G.night = 1;
-  beginNight();
+  if(G.mode === 'story') storyBeat();
+  else beginNight();
 }
 
 /* ---------------- 下一夜 ---------------- */
 function nextNight(){
+  if(!G || G.over || paused) return;
+  if(!G.cleared && !G.tut) return;      // 没清场不能跳过
+  // 场上有箱子，必须先开掉，否则箱子会被下一夜清空
+  if(G.chest && !G.chestOpened){
+    addText(G.x, G.y - 78, '宝箱还没开', '#e8b46a', 16);
+    openChestPanel(false);
+    return;
+  }
   G.night++;
   if(G.night > G.totalNights){ showResult(true); return; }
+
+  if(G.mode === 'story'){
+    storyBeat();
+    return;
+  }
 
   // 局内黑市：每 3–4 夜随机一次，Boss 夜前不出现
   if(G.night >= G.nextMarket && G.night < G.totalNights && G.silver >= 40){

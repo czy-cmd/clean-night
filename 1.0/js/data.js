@@ -1,16 +1,28 @@
 /* =========================================================
    数据层：常量、武器、20 张构筑卡、技能、铺子商品、存档
+   视角改为横版侧视（2D 平台动作）
    ========================================================= */
 "use strict";
 
+/* 视口 */
 const W = 1280, H = 720;
 
-/* 码头可活动区 */
-const AR = { x:54, y:104, w:1172, h:548 };
-AR.r = AR.x + AR.w;
-AR.b = AR.y + AR.h;
+/* 世界：一条很长的码头 */
+const WORLD_W = 3400;
 
-/* ---------------- 存档 ---------------- */
+/* 地面脚底线 */
+const GROUND = 618;
+
+/* 可活动区（横版：以地面为基准） */
+const AR = { x: 70, r: WORLD_W - 70, y: 300, b: GROUND, w: WORLD_W - 140, h: GROUND - 300 };
+
+/* 不做吊台：只有一条码头地面 */
+const PLATFORMS = [];
+
+const GRAV = 2350;
+const JUMP_V = -760;
+
+/* 存档 */
 const LS = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -33,20 +45,38 @@ const SAVE = {
   best(){ return LS.get('bestRating', null); },
   setBest(r){ LS.set('bestRating', r); },
 
+  bestNight(){ return LS.get('bestNight', 0); },
+  setBestNight(n){ LS.set('bestNight', n); },
+
   skills(){ return LS.get('unlockedSkills', []); },
   setSkills(a){ LS.set('unlockedSkills', a); },
 
   startCards(){ return LS.get('unlockedStartCards', []); },
   setStartCards(a){ LS.set('unlockedStartCards', a); },
 
-  weapons(){ return LS.get('unlockedWeapons', ['knife']); },
+  weapons(){ return LS.get('unlockedWeapons', ['knife','dual']); },
   setWeapons(a){ LS.set('unlockedWeapons', a); },
 
   weapon(){ return LS.get('weapon', 'knife'); },
   setWeapon(w){ LS.set('weapon', w); },
 
   upgrades(){ return LS.get('ownedUpgrades', []); },
-  setUpgrades(a){ LS.set('ownedUpgrades', a); }
+  setUpgrades(a){ LS.set('ownedUpgrades', a); },
+
+  endings(){ return LS.get('seenEndings', []); },
+  setEndings(a){ LS.set('seenEndings', a); },
+
+  sfx(){ const v = LS.get('optSfx', true); return v !== false; },
+  setSfx(v){ LS.set('optSfx', !!v); },
+
+  shake(){ const v = LS.get('optShake', true); return v !== false; },
+  setShake(v){ LS.set('optShake', !!v); },
+
+  wipe(){
+    ['nightMoney','bestRating','bestNight','unlockedSkills','unlockedStartCards',
+     'unlockedWeapons','weapon','ownedUpgrades','seenEndings','tutorialDone']
+      .forEach(function(k){ LS.set(k, null); });
+  }
 };
 
 const RANK_ORDER = { D:0, C:1, B:2, A:3, S:4, MVP:5 };
@@ -55,9 +85,19 @@ const RANK_BONUS = { D:0, C:10, B:20, A:30, S:50, MVP:100 };
 
 /* ---------------- 武器 ---------------- */
 const WEAPONS = {
-  knife: { name:'砍刀',     type:'melee',  range:86, arc:1.95, dmg:24, cd:0.44, price:0 },
-  gun:   { name:'手枪',     type:'ranged', dmg:15, cd:0.33, speed:780, price:60 },
-  dual:  { name:'双持短刃', type:'melee',  range:64, arc:1.75, dmg:14, cd:0.25, price:80 }
+  knife:  { name:'砍刀',     type:'melee',  range:84,  dmg:24, cd:0.42, price:0,  desc:'平衡，一刀一格' },
+  dual:   { name:'双持短刃', type:'melee',  range:62,  dmg:13, cd:0.24, price:0,  desc:'极快，贴身乱刀' },
+  gun:    { name:'手枪',     type:'ranged', dmg:15,  cd:0.33, speed:980, price:60, desc:'远程，点射' },
+  dao:    { name:'长刀',     type:'melee',  range:118, dmg:36, cd:0.66, price:80, desc:'范围大，出刀慢' }
+};
+const WEAPON_ORDER = ['knife','dual','gun','dao'];
+
+/* ---------------- 稀有度 ---------------- */
+const RARITY = {
+  common: { key:'common', name:'普通', color:'#c9d2da', dim:'#7d8792', glow:'rgba(200,210,220,.18)' },
+  rare:   { key:'rare',   name:'稀有', color:'#5fb8ff', dim:'#2c6390', glow:'rgba(95,184,255,.30)' },
+  epic:   { key:'epic',   name:'史诗', color:'#b184ff', dim:'#6b4aa6', glow:'rgba(177,132,255,.34)' },
+  legend: { key:'legend', name:'传说', color:'#ffcf5a', dim:'#a8852c', glow:'rgba(255,207,90,.40)' }
 };
 
 /* ---------------- 20 张构筑卡（四流派各 5） ---------------- */
@@ -92,12 +132,61 @@ CARDS.forEach(function(c){ CARD_MAP[c.id] = c; });
 
 /* ---------------- 4 个技能 ---------------- */
 const SKILLS = {
-  zhan:  { id:'zhan',  name:'清夜斩', cd:6,  desc:'前方扇形大伤害并击退' },
+  zhan:  { id:'zhan',  name:'清夜斩', cd:6,  desc:'前方大范围横斩并击退' },
   sweep: { id:'sweep', name:'枪火扫', cd:8,  desc:'朝面向连射 5 发' },
   call:  { id:'call',  name:'喊小弟', cd:15, desc:'召唤 2 个打手 10 秒' },
-  step:  { id:'step',  name:'暗巷步', cd:10, desc:'瞬移并短暂无敌' }
+  step:  { id:'step',  name:'暗巷步', cd:10, desc:'向前瞬移并短暂无敌' }
 };
 const SKILL_IDS = Object.keys(SKILLS);
+
+/* ---------------- 宝箱三型 ---------------- */
+const CHEST_TYPES = {
+  normal:  { key:'normal',  name:'普通宝箱', hint:'木箱，钉着两枚铜钉', cost:0,  hpCost:0,    boost:0, fx:'common', sub:'挑一件带走' },
+  ancient: { key:'ancient', name:'古老宝箱', hint:'箱子很老，锁是新的', cost:60, hpCost:0,    boost:1, fx:'rare',   sub:'花了 60 银元' },
+  cursed:  { key:'cursed',  name:'禁忌宝箱', hint:'箱缝里在渗黑水',     cost:0,  hpCost:0.18, boost:2, fx:'epic',   sub:'割了血才打开' }
+};
+const CHEST_CHANCE = 0.72;
+
+/* ---------------- 剧情模式（占位，待确认后替换） ---------------- */
+const STORY = {
+  guide: '老鸦',
+  nights: 5,
+  // 每夜开场，引导人的一句话
+  openers: [
+    '第一夜。别下甲板，水里那东西会拽你的脚。',
+    '第二夜。别回头。灯灭之前，别回头。',
+    '第三夜。有人在学你的脚步声，别答应。',
+    '第四夜。箱子里的东西，看着像什么就是什么。',
+    '最后一夜。堂口来人了。你现在走，还来得及。'
+  ],
+  // 选项：听 / 不听
+  options: [
+    { say:'听他的', obey:true },
+    { say:'不理他', obey:false }
+  ],
+  endings: {
+    obey:  { id:'obey',  name:'守夜人', desc:'你听完了每一句话，天亮了你还在码头上。' },
+    defy:  { id:'defy',  name:'独行',   desc:'你一句也没听，可你也活到了天亮。' },
+    mixed: { id:'mixed', name:'清夜',   desc:'听了一半，留了一半，谁也没赢。' },
+    dead:  { id:'dead',  name:'收尸',   desc:'天亮的时候，收的是你自己的尸。' }
+  }
+};
+
+/* ---------------- 物品（8 格） ---------------- */
+const ITEMS = {
+  bomb:    { id:'bomb',    name:'炸弹',   short:'弹', max:9, desc:'抡出去，炸一片；离太近也炸自己' },
+  missile: { id:'missile', name:'导弹',   short:'导', max:3, desc:'一局最多 3 个，轰塌一大片' },
+  med:     { id:'med',     name:'金创药', short:'药', max:9, desc:'回复 30 点 HP' },
+  cards:   { id:'cards',   name:'技能卡', short:'卡', max:9, desc:'用 1 片，随机得 1 张构筑卡' }
+};
+const ITEM_SLOTS = 8;
+
+/* ---------------- 无尽模式开场 ---------------- */
+const ENDLESS = {
+  guide: '老鸦',
+  line: '崽子，前面是一场看不见尽头的深渊，祝你好运。',
+  opt: '走'
+};
 
 /* ---------------- 铺子商品 ---------------- */
 const SHOP_ITEMS = [
@@ -106,7 +195,7 @@ const SHOP_ITEMS = [
   { id:'card_minion', col:0, name:'小弟·打手', desc:'开局自带「打手」卡',   price:40,  kind:'card',    card:'minion_fight' },
   { id:'up_hp',       col:1, name:'强身',      desc:'本局最大 HP +20%',     price:50,  kind:'upgrade' },
   { id:'up_revive',   col:1, name:'还魂',      desc:'本局 1 次复活',        price:150, kind:'upgrade' },
-  { id:'sk_zhan',     col:2, name:'清夜斩',    desc:'扇形大伤害，冷却 6s',  price:120, kind:'skill',   skill:'zhan' },
+  { id:'sk_zhan',     col:2, name:'清夜斩',    desc:'横斩大伤害，冷却 6s',  price:120, kind:'skill',   skill:'zhan' },
   { id:'sk_sweep',    col:2, name:'枪火扫',    desc:'连射 5 发，冷却 8s',   price:120, kind:'skill',   skill:'sweep' },
   { id:'sk_call',     col:2, name:'喊小弟',    desc:'召唤 2 打手，15s',     price:120, kind:'skill',   skill:'call' },
   { id:'sk_step',     col:2, name:'暗巷步',    desc:'瞬移 + 无敌，10s',     price:120, kind:'skill',   step:true, skill:'step' }
