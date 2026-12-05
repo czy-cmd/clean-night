@@ -515,15 +515,21 @@ function openChestPanel(isTut, type, box){
   if(def.cost > 0 && G.silver < def.cost){
     SFX.hurt();
     addText(G.x, G.y - 70, '银元不够', '#e08b82', 15);
+    if(G.openAll) stopAllChests();          // 一键开箱途中钱不够就中断
     return;
   }
-  // 禁忌宝箱：警告
+  // 禁忌宝箱：警告（一键开箱时也照常弹，提示要保留）
   if(def.hpCost > 0){
     paused = true;
+    const fromAll = !!G.openAll;
     openModal(def.name,
       '开它要割自己的血（' + Math.round(def.hpCost*100) + '% 上限）。里面的东西也更好。',
       '还是开', function(){ doOpenChest(isTut, t, box); },
-      '算了', function(){ showScreen(null); paused = false; });
+      '算了', function(){
+        showScreen(null);
+        paused = false;
+        if(fromAll) setTimeout(openAllChestStep, 90);   // 跳过这个，接着开下一个
+      });
     return;
   }
   doOpenChest(isTut, t, box);
@@ -552,9 +558,86 @@ function doOpenChest(isTut, t, box){
         G.cleared = true;
         if(typeof updateHud === 'function') updateHud();
         if(G.won) showResult(true);
+        else if(G.openAll) setTimeout(openAllChestStep, 90);   // 一键开箱：接着下一个
       }
     });
   });
+}
+
+/* ---------------- 一键开箱（M） ----------------
+   一次性把场上的箱子排队开完：普通 → 古老 → 禁忌。
+   禁忌箱的「割血警告」照常弹（要求保留），可以逐个选择开或跳过。
+   开场先算总账：银元/血量不够就整单拒绝，一个也不开。 */
+function openAllChests(){
+  if(!G || state !== 'game' || paused || cutting || G.over) return;
+
+  const list = G.chests.slice();
+  if(!list.length){
+    addText(G.x, G.y - 70, '场上没有宝箱', '#8a9099', 14);
+    return;
+  }
+
+  let silver = 0, blood = 0;
+  list.forEach(function(b){
+    const d = CHEST_TYPES[b.type] || CHEST_TYPES.normal;
+    silver += d.cost || 0;
+    blood += Math.round(G.maxHp * (d.hpCost || 0));
+  });
+  if(G.silver < silver){
+    SFX.hurt();
+    addText(G.x, G.y - 70, '银元不够 · 全开要 ' + silver, '#e08b82', 15);
+    return;
+  }
+  if(G.hp - blood < 1){
+    SFX.hurt();
+    addText(G.x, G.y - 70, '血量不够 · 全开要割 ' + blood + ' 血', '#e08b82', 15);
+    return;
+  }
+
+  const rank = { normal:0, ancient:1, cursed:2 };
+  G.openAllQueue = list.slice().sort(function(a, b){
+    return (rank[a.type] || 0) - (rank[b.type] || 0);
+  });
+  G.openAll = true;
+  addText(G.x, G.y - 86, '一键开箱 · 共 ' + list.length + ' 个', '#e8b46a', 15);
+  burst(G.x, G.y - 44, '#e8b46a', 10, 150, 2, { noRing:true });
+  if(typeof updateHud === 'function') updateHud();
+  openAllChestStep();
+}
+
+function openAllChestStep(){
+  if(!G || !G.openAll) return;
+
+  const q = G.openAllQueue || [];
+  while(q.length && G.chests.indexOf(q[0]) < 0) q.shift();   // 已经被别的途径开掉的跳过
+
+  if(!q.length){ stopAllChests(); return; }
+
+  const box = q.shift();
+  const t = box.type || 'normal';
+  const def = CHEST_TYPES[t] || CHEST_TYPES.normal;
+
+  // 途中银元/血量见底（被别的消耗吃掉）：中断，别把人开死
+  if(def.cost > 0 && G.silver < def.cost){
+    addText(G.x, G.y - 70, '银元不够 · 一键开箱中断', '#e08b82', 15);
+    stopAllChests();
+    return;
+  }
+  if(def.hpCost > 0 && G.hp - Math.round(G.maxHp * def.hpCost) < 1){
+    addText(G.x, G.y - 70, '血量不够 · 一键开箱中断', '#e08b82', 15);
+    stopAllChests();
+    return;
+  }
+
+  openChestPanel(false, t, box);
+}
+
+function stopAllChests(){
+  if(G){
+    G.openAll = false;
+    G.openAllQueue = null;
+  }
+  if(typeof updateHud === 'function') updateHud();
 }
 
 /* ---------------- 局内黑市（可主动打开，也可用血换） ---------------- */
@@ -968,14 +1051,18 @@ function updateHud(){
   if(nh){
     const show = !!G.cleared && !paused && !G.over;
     nh.classList.toggle('on', show);
+    let txt;
     if(G.chests.length){
       const n = G.chests.length;
-      nh.textContent = (pmode === 'mobile')
+      txt = (pmode === 'mobile')
         ? (G.skipChestWarn ? '再点一次 · 过夜' : n + ' 个宝箱未开 · 点此过夜')
-        : (G.skipChestWarn ? '再按 L · 过夜' : n + ' 个宝箱未开 · F 开 / L 过夜');
+        : (G.skipChestWarn ? '再点一次 · 直接过夜' : n + ' 个宝箱未开 · F 开 / M 全开 / L 过夜');
     } else {
-      nh.textContent = (pmode === 'mobile') ? '点这里 · 下一夜' : '按 L · 下一夜';
+      txt = (pmode === 'mobile') ? '点这里 · 下一夜' : '点此 或 按 L · 下一夜';
     }
+    // 只在文案真变了才写 DOM：每帧重写会把正在按下的文字节点换掉，
+    // 极端情况下（按下瞬间换节点）会让这次点击落空
+    if(nh.textContent !== txt) nh.textContent = txt;
   }
 
   const box = $('#hudSkills');

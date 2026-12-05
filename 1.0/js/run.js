@@ -116,6 +116,8 @@ function startRun(mode){
     skills: [null, null, null],
     tut: null,
     chests: [],          // 一夜可以掉多个宝箱
+    openAll: false,      // 一键开箱（M）队列进行中
+    openAllQueue: null,
     dummy: null,
     tutChest: null,
     boss: null,
@@ -181,6 +183,8 @@ function topUpAllies(){
 function beginNight(){
   G.chests.length = 0;
   G.skipChestWarn = false;
+  G.openAll = false;            // 一键开箱队列随夜清空
+  G.openAllQueue = null;
   G.swing = null;
   G.spikes.length = 0;
   G.ebullets.length = 0;

@@ -644,9 +644,10 @@ html,body{background:#04090a;color:var(--ink);}
 /* 下一夜提示：闪烁小字 */
 #nextHint{
   position:absolute;left:50%;bottom:100px;transform:translateX(-50%);
-  display:none;padding:6px 18px;pointer-events:auto;cursor:pointer;
+  display:none;padding:9px 28px;min-width:240px;text-align:center;
+  pointer-events:auto;cursor:pointer;
   font-family:"Songti SC","STSong","SimSun",serif;
-  font-size:13.5px;letter-spacing:.34em;text-indent:.34em;
+  font-size:13.5px;letter-spacing:.30em;text-indent:.30em;
   color:#f0cf94;text-shadow:0 0 16px rgba(232,180,106,.55);
   background:linear-gradient(90deg,transparent,rgba(8,13,11,.55),transparent);
   animation:hintBlink 1.5s ease-in-out infinite;
