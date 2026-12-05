@@ -66,6 +66,7 @@ function startRun(mode){
     hurtT: 0,
     clearT: 0,
     cleared: false,
+    skipChestWarn: false,
     items: new Array(ITEM_SLOTS).fill(null),
     itemSel: 0,
     flash: 0,
@@ -180,6 +181,7 @@ function topUpAllies(){
 function beginNight(){
   G.chest = null;
   G.chestOpened = false;
+  G.skipChestWarn = false;
   G.swing = null;
   G.spikes.length = 0;
   G.ebullets.length = 0;
@@ -334,11 +336,17 @@ function tutDone(){
 function nextNight(){
   if(!G || G.over || paused) return;
   if(!G.cleared && !G.tut) return;      // 没清场不能跳过
-  // 场上有箱子，必须先开掉，否则箱子会被下一夜清空
+  // 场上有没开的箱子：第一次按 L 只提示，3.2 秒内再按一次就走（箱子丢掉）
   if(G.chest && !G.chestOpened){
-    addText(G.x, G.y - 78, '宝箱还没开', '#e8b46a', 16);
-    openChestPanel(false);
-    return;
+    const fresh = G.skipChestWarn && (G.time - (G.skipChestAt || 0)) < 3.2;
+    if(!fresh){
+      G.skipChestWarn = true;
+      G.skipChestAt = G.time;
+      addText(G.x, G.y - 78, '宝箱没开 · 再按一次 L 直接过夜', '#e8b46a', 15);
+      burst(G.x, G.y - 40, '#e8b46a', 6, 120, 1.8, { noRing:true });
+      if(typeof updateHud === 'function') updateHud();
+      return;
+    }
   }
   G.night++;
   if(G.night > G.totalNights){ showResult(true); return; }
