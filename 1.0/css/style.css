@@ -644,8 +644,8 @@ html,body{background:#04090a;color:var(--ink);}
 /* 下一夜提示：闪烁小字 */
 #nextHint{
   position:absolute;left:50%;bottom:100px;transform:translateX(-50%);
-  display:none;padding:9px 28px;min-width:240px;text-align:center;
-  pointer-events:auto;cursor:pointer;
+  display:none;padding:6px 18px;text-align:center;
+  pointer-events:auto;cursor:default;
   font-family:"Songti SC","STSong","SimSun",serif;
   font-size:13.5px;letter-spacing:.30em;text-indent:.30em;
   color:#f0cf94;text-shadow:0 0 16px rgba(232,180,106,.55);
@@ -657,7 +657,9 @@ html,body{background:#04090a;color:var(--ink);}
   0%,100%{opacity:.28;}
   45%,60%{opacity:1;}
 }
-#nextHint:hover{color:#fff3d8;}
+/* 电脑端只是提示，不做 hover 反馈，暗示不可点 */
+.touch-mode #nextHint{cursor:pointer;text-decoration:underline;text-underline-offset:4px;
+  text-decoration-color:rgba(232,180,106,.45);}
 
 /* 移动端 */
 @media (max-width:760px){

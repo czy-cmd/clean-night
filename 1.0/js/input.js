@@ -62,17 +62,6 @@ function escBack(){
   // 7. 剧情 / 无尽对话：剧情必须选，不返回
 }
 
-/* 「下一夜」小字是否被点到（视口坐标，留 8px 余量好点） */
-function hintHit(cx, cy){
-  const nh = $('#nextHint');
-  if(!nh || !nh.classList.contains('on')) return false;
-  const r = nh.getBoundingClientRect();
-  if(!r.width || !r.height) return false;
-  const pad = 8;
-  return cx >= r.left - pad && cx <= r.right + pad
-      && cy >= r.top - pad && cy <= r.bottom + pad;
-}
-
 function setupInput(){
   /* ---------- 键盘 ---------- */
   window.addEventListener('keydown', function(e){
@@ -122,13 +111,6 @@ function setupInput(){
   cv.addEventListener('mousedown', function(e){
     if(e.button !== 0) return;
     audioInit();
-
-    // 兜底：「下一夜」是可点的文字，万一这一下被画布抢走，也算点击过夜
-    if(state === 'game' && G && !G.over && !paused && !cutting && hintHit(e.clientX, e.clientY)){
-      nextNight();
-      return;
-    }
-
     const p = toWorld(e);
     pointer.x = p.x;
     pointer.y = p.y;
@@ -233,10 +215,11 @@ function setupInput(){
   bindBtn('#tMarket', function(){ marketOpen(); });
   const nh = $('#nextHint');
   if(nh){
-    // 只用 pointerdown：按下即响应，不受「按下与抬起必须在同一元素」的限制
+    // 触屏才允许点它过夜；电脑端这块是纯提示，点了不起作用（也不掉给画布去挥刀）
     nh.addEventListener('pointerdown', function(ev){
       ev.preventDefault();
       ev.stopPropagation();
+      if(pmode !== 'mobile') return;
       audioInit();
       if(cutting) return;
       nextNight();

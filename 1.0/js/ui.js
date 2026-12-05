@@ -1056,9 +1056,9 @@ function updateHud(){
       const n = G.chests.length;
       txt = (pmode === 'mobile')
         ? (G.skipChestWarn ? '再点一次 · 过夜' : n + ' 个宝箱未开 · 点此过夜')
-        : (G.skipChestWarn ? '再点一次 · 直接过夜' : n + ' 个宝箱未开 · F 开 / M 全开 / L 过夜');
+        : (G.skipChestWarn ? '再按 L · 过夜' : n + ' 个宝箱未开 · F 开 / M 全开 / L 过夜');
     } else {
-      txt = (pmode === 'mobile') ? '点这里 · 下一夜' : '点此 或 按 L · 下一夜';
+      txt = (pmode === 'mobile') ? '点这里 · 下一夜' : '按 L · 下一夜';
     }
     // 只在文案真变了才写 DOM：每帧重写会把正在按下的文字节点换掉，
     // 极端情况下（按下瞬间换节点）会让这次点击落空
