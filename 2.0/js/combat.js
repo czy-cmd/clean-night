@@ -1,0 +1,1106 @@
+/* =========================================================
+   战斗：横版物理、攻击、格挡、8 类敌人、8 BOSS 调度、
+        6 技能、7 物品、帮手、逐帧模拟
+   ========================================================= */
+"use strict";
+
+/* ---------------- 特效 ---------------- */
+function addText(x, y, txt, color, size){
+  if(!G) return;
+  G.texts.push({ x:x, y:y, txt:txt, color: color || '#fff', size: size || 14, life:0.95, max:0.95, vy:-38 });
+  if(G.texts.length > 60) G.texts.shift();
+}
+function burst(x, y, color, n, spd, size, opt){
+  if(!G) return;
+  opt = opt || {};
+  const scale = (pmode === 'mobile') ? 0.7 : 1;
+  n = Math.max(1, Math.round(n * scale));
+  const base = size || rand(2.2, 4.2);
+  for(let i=0;i<n;i++){
+    const a = Math.random()*TAU, s = rand(spd*0.22, spd);
+    G.parts.push({
+      x: x + rand(-3, 3), y: y + rand(-3, 3),
+      vx: Math.cos(a)*s, vy: Math.sin(a)*s - (opt.up || 40),
+      life: rand(0.4, 0.9), max: 0.9,
+      size: base * rand(0.75, 1.4),
+      color: color,
+      drag: opt.drag || 0.955,
+      grav: (opt.grav != null) ? opt.grav : 330
+    });
+  }
+  if(!opt.noRing){
+    G.parts.push({ kind:'ring', x:x, y:y, vx:0, vy:0, life:0.36, max:0.36, r0:6, grow: opt.ring || 120, color: color });
+    G.parts.push({ kind:'ring', x:x, y:y, vx:0, vy:0, life:0.22, max:0.22, r0:2, grow: (opt.ring || 120)*0.55, color: color });
+  }
+  if(G.parts.length > (pmode==='mobile'?260:460)) G.parts.splice(0, G.parts.length - 260);
+}
+function shake(mag, t){
+  if(!shakeOn || !G) return;
+  G.shakeMag = Math.max(G.shakeMag, mag);
+  G.shakeT = Math.max(G.shakeT, t);
+}
+function hitstop(t){ if(G) G.hitstop = Math.max(G.hitstop, t); }
+
+/* 身体包围盒 */
+function bodyBox(o){
+  const h = o.h || 50, r = o.r || 14;
+  return { x1:o.x-r, x2:o.x+r, y1:o.y-h, y2:o.y };
+}
+function boxHit(a, b){
+  return a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+}
+
+/* ---------------- 受伤 / 死亡 ---------------- */
+function hitPlayer(dmg){
+  if(!G || G.iframe > 0 || G.over) return;
+  if(G.nightMod && G.nightMod.id === 'blackout') dmg *= 1.1;
+  if(G.tankGuard) dmg *= 0.9;
+  if(G.shieldHp > 0){
+    const absorb = Math.min(G.shieldHp, dmg);
+    G.shieldHp -= absorb;
+    dmg -= absorb;
+    burst(G.x, G.y - 28, '#8fd8ff', 8, 160, 2.4, { noRing:true });
+    if(dmg <= 0){ G.iframe = 0.2; SFX.shield(); return; }
+  }
+  dmg = dmg * (1 - (ST ? ST.dr : 0));
+  G.hp -= dmg;
+  G.damageTaken++;
+  G.iframe = 0.52;
+  G.hurtT = 0.3;
+  G.vx = -G.facing * 210;
+  if(G.onGround) G.vy = -170;
+  shake(9, 0.22);
+  hitstop(0.06);
+  SFX.hurt();
+  buzz(14);
+  burst(G.x, G.y - 26, '#c04a3a', 22, 330, 4.4, { ring: 150 });
+  burst(G.x, G.y - 30, '#f0c090', 8, 190, 3.2, { noRing:true, grav:180 });
+
+  if(G.hp <= 0){
+    G.hp = 0;
+    if(G.reviveLeft > 0){
+      G.reviveLeft--;
+      G.usedRevive = true;
+      G.hp = Math.round(G.maxHp * 0.5);
+      G.iframe = 1.8;
+      addText(G.x, G.y - 60, '还魂', '#6fd8b8', 20);
+      burst(G.x, G.y - 24, '#7fb8a8', 30, 330, 4.6, { ring: 170 });
+      SFX.win();
+    } else {
+      G.over = true;
+      SFX.death();
+      if(window.QTE && QTE.isActive()) QTE.cancel('death');
+      setTimeout(function(){
+        if(G && G.over && state === 'game') showResult(false);
+      }, 700);
+    }
+  }
+}
+
+function damageEnemy(e, dmg, dirX, crit){
+  if(!e || e.dead || e.hp <= 0) return;
+  if(e.intangible) return;
+  if(e.dr) dmg *= (1 - e.dr);
+  // 盾兵正面减伤
+  if(e.kind === 'shield'){
+    const fromBehind = dirX && ((G.x - e.x) * dirX < 0);
+    if(!fromBehind) dmg *= 0.45;
+  }
+  e.hp -= dmg;
+  e.flash = 0.16;
+  if(dirX){
+    const kb = (e.type === 'boss') ? 10 : (e.kind === 'brute' ? 34 : 74);
+    e.kx += dirX * kb;
+  }
+  if(e.type !== 'boss' && e.kind !== 'brute' && e.kind !== 'shield'){
+    e.state = 'stagger'; e.stateT = Math.max(e.stateT || 0, 0.12);
+  }
+  hitstop(crit ? 0.06 : 0.038);
+  G.flash = Math.max(G.flash, crit ? 0.055 : 0.03);
+  burst(e.x, e.y - e.h*0.55, crit ? '#ffe2a8' : '#e8c48a',
+        crit ? 24 : 13, crit ? 380 : 280, crit ? 4.6 : 3.6, { ring: crit ? 150 : 100 });
+  burst(e.x, e.y - e.h*0.55, '#fff4dc', crit ? 8 : 5, 460, 3.2, { noRing:true, grav:160 });
+  if(ST && ST.burn > 0 && e.type !== 'boss'){ e.burn = Math.max(e.burn || 0, 2.2); e.burnDmg = ST.burn * 2; }
+  if(crit) addText(e.x, e.y - e.h - 10, '暴击', '#ffe9a3', 13);
+  SFX.hit();
+  buzz(6);
+  if(e.hp <= 0) killEnemy(e);
+}
+
+function killEnemy(e){
+  if(!e || e.dead) return;
+  e.dead = true;
+  const idx = G.enemies.indexOf(e);
+  if(idx >= 0) G.enemies.splice(idx, 1);
+
+  if(e.type === 'boss'){
+    G.boss = null;
+    shake(18, 0.6);
+    G.flash = 0.1;
+    burst(e.x, e.y - 40, '#e8965a', 80, 520, 6, { ring: 300, up: 90 });
+    addText(e.x, e.y - 90, '堂口清了', '#e8b46a', 26);
+    SFX.win();
+    if(G.mode === 'story'){
+      G.won = true;
+      setTimeout(function(){
+        if(G && G.won && !G.over && state === 'game') showResult(true);
+      }, 1400);
+    } else {
+      G.cleared = true;
+      dropChest(e.x, e.y, 'ancient');
+      // 深层 BOSS 额外掉一个禁忌箱
+      if(G.night >= 12) dropChest(e.x + 70, e.y, 'cursed');
+      if(typeof updateHud === 'function') updateHud();
+    }
+    return;
+  }
+
+  G.kills++;
+  G.streak++;
+  G.streakT = 2.2;
+  const col = e.color || '#b4473c';
+  burst(e.x, e.y - e.h*0.5, col, 16, 280, 4, { ring: 120 });
+  if(G.streak >= 5) addText(e.x, e.y - 40, G.streak + ' 连', '#e8b46a', 15);
+
+  let silverMul = ST.silver;
+  if(G.nightMod && (G.nightMod.id === 'tide' || G.nightMod.id === 'gunfire' || G.nightMod.id === 'crowd')) silverMul *= 1.2;
+  const gain = Math.max(1, Math.round((e.kind === 'dog' ? 2 : (e.elite ? 6 : 3)) * silverMul));
+  G.pickups.push({ x:e.x, y:e.y - 20, v:gain, life:14, t:0 });
+
+  if(Math.random() < CHEST_DROP) dropChest(e.x, e.y);
+
+  if(ST.lifesteal > 0) G.hp = Math.min(G.maxHp, G.hp + ST.lifesteal);
+  if(ST.hpPerKill > 0) G.hp = Math.min(G.maxHp, G.hp + ST.hpPerKill);
+  if(e.burn > 0) burst(e.x, e.y - e.h*0.4, '#ff8a4a', 10, 180, 3, { noRing:true });
+
+  if(G.enemies.length === 0 && !G.won && !G.tut && G.spawned >= G.budget) onCleared();
+  if(typeof updateHud === 'function') updateHud();
+}
+
+/* 清场 */
+function onCleared(){
+  if(!G || G.cleared) return;
+  G.cleared = true;
+  G.clearT = 0;
+  if(typeof updateHud === 'function') updateHud();
+}
+
+/* ---------------- 宝箱掉落 ---------------- */
+function pickChestType(){
+  const r = Math.random();
+  return (r < 0.66) ? 'normal' : (r < 0.89 ? 'ancient' : 'cursed');
+}
+function dropChest(x, y, type){
+  if(!G) return;
+  const t = type || pickChestType();
+  let cx = clamp(x + rand(-36, 36), AR.x + 60, AR.r - 60);
+  for(let k=0;k<8;k++){
+    const clash = G.chests.some(function(c){ return Math.abs(c.x - cx) < 54; });
+    if(!clash) break;
+    cx = clamp(cx + (cx >= x ? 60 : -60), AR.x + 60, AR.r - 60);
+  }
+  G.chests.push({ x: cx, y: GROUND, r: 22, type: t, t:0 });
+  const def = CHEST_TYPES[t] || CHEST_TYPES.normal;
+  addText(cx, GROUND - 64, def.name,
+    t === 'cursed' ? '#b184ff' : (t === 'ancient' ? '#7fc8aa' : '#e8b46a'), 15);
+  burst(cx, GROUND - 20, '#e8b46a', 5, 90, 1.6, { noRing:true });
+  if(typeof updateHud === 'function') updateHud();
+}
+
+/* ---------------- 挥刀 / 格挡 ---------------- */
+function weaponLevel(){
+  return Math.max(1, SAVE.weaponLevel(G.weapon) || 1);
+}
+function playerAttack(){
+  if(!G || state !== 'game' || paused || G.over) return;
+  if(G.qte || (window.QTE && QTE.isActive())) return;
+  const w = WEAPONS[G.weapon];
+  if(!w) return;
+  const lv = weaponLevel();
+  const lvMul = 1 + 0.18 * (lv - 1);
+  const cdMul = 1 + 0.08 * (lv - 1);
+  const px = G.x, py = G.y, f = G.facing;
+
+  if(w.type === 'melee'){
+    const range = w.range * ST.meleeRange;
+    const box = f > 0
+      ? { x1:px - 10, x2:px + range + 10, y1:py - G.h - 14, y2:py + 6 }
+      : { x1:px - range - 10, x2:px + 10, y1:py - G.h - 14, y2:py + 6 };
+    let hit = false;
+    for(const e of G.enemies.slice()){
+      if(e.dead) continue;
+      if(!boxHit(box, bodyBox(e))) continue;
+      const crit = Math.random() < ST.crit;
+      damageEnemy(e, w.dmg * lvMul * ST.dmg * (crit ? 2 : 1), f, crit);
+      hit = true;
+    }
+    if(G.dummy && G.dummy.hp > 0 && boxHit(box, bodyBox({ x:G.dummy.x, y:G.dummy.y, h:58, r:16 }))){
+      G.dummy.hp = 0;
+      G.dummy.flash = 0.2;
+      burst(G.dummy.x, G.dummy.y - 30, '#8d7857', 20, 260, 3);
+      hit = true;
+    }
+    // 格挡子弹并弹回
+    G.blockT = 0.16;
+    for(const b of G.ebullets.slice()){
+      if(Math.abs(b.y - (py - 30)) > 60) continue;
+      if((b.x - px) * f < -20 || (b.x - px) * f > range + 30) continue;
+      G.ebullets.splice(G.ebullets.indexOf(b), 1);
+      G.bullets.push({
+        x:b.x, y:b.y, vx:-b.vx * 1.5, vy:-b.vy * 1.5,
+        r:5, dmg:26 * ST.dmg * lvMul, life:1.4, pierce:1, hits:0, crit:true, parry:true, grav:0
+      });
+      burst(b.x, b.y, '#f6d9a4', 10, 240, 3, { noRing:true, grav:120 });
+      addText(b.x, b.y - 16, '弹', '#f7dcae', 13);
+      SFX.crit();
+      hit = true;
+    }
+    G.vx += f * (G.onGround ? 300 : 150);
+    if(G.onGround) G.squash = 0.94;
+    shake(hit ? 3.2 : 1.4, 0.06);
+    G.swing = { t:0, dur:0.17, dir:f, range:range, big:hit };
+    if(hit){ G.flash = Math.max(G.flash, 0.035); SFX.crit(); } else SFX.hit();
+  } else {
+    const ang = Math.atan2(G.aim.y, G.aim.x);
+    if(w.id === 'blunderbuss'){
+      const shots = 5;
+      for(let i=0;i<shots;i++){
+        const off = (i - (shots-1)/2) * 0.10;
+        G.bullets.push({
+          x: px + Math.cos(ang)*26, y: py - 34 + Math.sin(ang)*20,
+          vx: Math.cos(ang+off)*760, vy: Math.sin(ang+off)*760,
+          r:5, dmg: w.dmg * lvMul * ST.dmg * 0.62, life:0.32,
+          pierce:0, hits:0, crit: Math.random()<ST.crit, grav:0
+        });
+      }
+    } else {
+      const shots = 1 + ST.extraShot;
+      for(let i=0;i<shots;i++){
+        const off = (i - (shots-1)/2) * 0.09;
+        G.bullets.push({
+          x: px + Math.cos(ang)*26, y: py - 34 + Math.sin(ang)*20,
+          vx: Math.cos(ang+off)*w.speed, vy: Math.sin(ang+off)*w.speed,
+          r:4, dmg: w.dmg * lvMul * ST.dmg, life:1.3,
+          pierce: ST.pierce, hits:0,
+          crit: Math.random() < ST.crit, grav:0
+        });
+      }
+    }
+    G.swing = { t:0, dur:0.1, dir:f, range:0, big:false, gun:true };
+    SFX.shoot();
+  }
+
+  if(ST.trail){
+    G.spikes.push({ x: px, y: GROUND, r:20, dmg:18, life:3.5, tick:0 });
+  }
+  G.atkCd = w.cd / (ST.atkSpeed * cdMul);
+}
+
+/* ---------------- 技能 ---------------- */
+function requestSkill(i){
+  if(!G || state !== 'game' || paused || G.over) return;
+  const s = G.skills[i];
+  if(!s || s.cd > 0 || (s.failCd || 0) > 0) return;
+  if(pmode === 'desktop' && window.QTE && QTE.start){
+    QTE.start(i);
+  } else {
+    castSkill(i, 1);
+  }
+}
+function castSkill(i, power){
+  if(!G || state !== 'game' || paused || G.over) return;
+  const s = G.skills[i];
+  if(!s) return;
+  const def = SKILLS[s.id];
+  if(!def) return;
+  power = power || 1;
+  s.cd = def.cd * ST.cooldown;
+  s.failCd = 0;
+  SFX.skill();
+  const f = G.facing;
+
+  if(s.id === 'zhan'){
+    const range = 210 + s.lvl*40;
+    const box = f > 0
+      ? { x1:G.x - 14, x2:G.x + range, y1:G.y - G.h - 30, y2:G.y + 10 }
+      : { x1:G.x - range, x2:G.x + 14, y1:G.y - G.h - 30, y2:G.y + 10 };
+    for(const e of G.enemies.slice()){
+      if(e.dead) continue;
+      if(!boxHit(box, bodyBox(e))) continue;
+      damageEnemy(e, (66 + s.lvl*22) * ST.dmg * power, f, false);
+      if(!e.dead) e.kx += f * 260;
+    }
+    G.swing = { t:0, dur:0.34, dir:f, range:range, big:true };
+    G.blockT = 0.3;
+    shake(8, 0.2);
+    burst(G.x + f*90, G.y - 40, '#ffe2a8', 22, 320, 4, { ring: 180 });
+  }
+
+  if(s.id === 'sweep'){
+    const shots = 5;
+    for(let k=0;k<shots;k++){
+      setTimeout(function(){
+        if(!G || G.over || state !== 'game') return;
+        const a = (G.facing > 0 ? 0 : Math.PI) + rand(-0.05, 0.05);
+        G.bullets.push({
+          x:G.x + G.facing*22, y:G.y - 34,
+          vx:Math.cos(a)*1150, vy:Math.sin(a)*1150,
+          r:5, dmg:(20 + s.lvl*8) * ST.dmg * power, life:1.2,
+          pierce:ST.pierce, hits:0, crit:false, grav:0
+        });
+        G.swing = { t:0, dur:0.08, dir:G.facing, range:0, gun:true };
+        SFX.shoot();
+      }, k*85);
+    }
+  }
+
+  if(s.id === 'call'){
+    for(let k=0;k<2;k++){
+      const h = makeHelper('brawler', G.x + rand(-40, 40), 10);
+      h.temp = true;
+      G.allies.push(h);
+    }
+    addText(G.x, G.y - 70, '上！', '#6fd8b8', 16);
+  }
+
+  if(s.id === 'step'){
+    const far = (200 + s.lvl*40) * G.facing;
+    const tx = clamp(G.x + far, AR.x+20, AR.r-20);
+    burst(G.x, G.y - 24, '#6fd8b8', 14, 220, 2.4);
+    G.x = tx;
+    G.iframe = Math.max(G.iframe, 0.55);
+    burst(G.x, G.y - 24, '#6fd8b8', 14, 220, 2.4);
+    SFX.dodge();
+  }
+
+  if(s.id === 'shield'){
+    G.shieldHp = (40 + s.lvl*25) * power;
+    G.shieldT = 6;
+    G.iframe = Math.max(G.iframe, 0.25);
+    burst(G.x, G.y - 30, '#8fd8ff', 24, 240, 3.4, { ring: 140 });
+    addText(G.x, G.y - 70, '铁伞', '#8fd8ff', 16);
+    SFX.shield();
+  }
+
+  if(s.id === 'oil'){
+    const range = 220 + s.lvl*50;
+    const box = f > 0
+      ? { x1:G.x + 10, x2:G.x + range, y1:G.y - 70, y2:G.y + 8 }
+      : { x1:G.x - range, x2:G.x - 10, y1:G.y - 70, y2:G.y + 8 };
+    for(const e of G.enemies.slice()){
+      if(e.dead) continue;
+      if(!boxHit(box, bodyBox(e))) continue;
+      damageEnemy(e, (40 + s.lvl*15) * ST.dmg * power, f, false);
+      if(!e.dead){ e.burn = 3.5; e.burnDmg = 8 * ST.dmg * power; }
+    }
+    for(let k=0;k<10;k++){
+      const bx = G.x + f * rand(20, range);
+      G.parts.push({ kind:'ring', x:bx, y:GROUND-4, vx:0, vy:0, life:rand(0.3,0.8), max:0.8, r0:3, grow:rand(30,70), color:'#ff8a4a' });
+    }
+    burst(G.x + f*range*0.6, G.y - 20, '#ff8a4a', 30, 260, 4.4, { ring: range, up: 30 });
+    addText(G.x + f*80, G.y - 70, '火油', '#ff9a5a', 16);
+    SFX.fire();
+  }
+}
+
+/* ---------------- 逐帧模拟 ---------------- */
+function simulate(dt){
+  if(!G || state !== 'game' || paused || G.over) return;
+
+  if(G.hitstop > 0){
+    G.hitstop -= dt;
+    G.time += dt;
+    return;
+  }
+  G.time += dt;
+  if(G.hurtT > 0) G.hurtT -= dt;
+  if(G.iframe > 0) G.iframe -= dt;
+  if(G.shakeT > 0) G.shakeT -= dt; else G.shakeMag = 0;
+  if(G.bannerT > 0) G.bannerT -= dt;
+  if(G.blockT > 0) G.blockT -= dt;
+  if(G.shieldT > 0){ G.shieldT -= dt; if(G.shieldT <= 0) G.shieldHp = 0; }
+  if(G.streakT > 0){ G.streakT -= dt; if(G.streakT <= 0) G.streak = 0; }
+  if(G.dodgeCd > 0) G.dodgeCd = Math.max(0, G.dodgeCd - dt);
+  if(ST.regen > 0) G.hp = Math.min(G.maxHp, G.hp + ST.regen*dt);
+
+  for(const s of G.skills){
+    if(!s) continue;
+    if(s.cd > 0) s.cd = Math.max(0, s.cd - dt);
+    if(s.failCd > 0) s.failCd = Math.max(0, s.failCd - dt);
+  }
+
+  updatePlayer(dt);
+  updateEnemies(dt);
+  updateAllies(dt);
+  updateBullets(dt);
+  updatePickups(dt);
+  updateSpawns(dt);
+  updateFx(dt);
+  updateTutorial(dt);
+  updateCamera(dt);
+}
+
+function updateCamera(dt){
+  // 镜头只跟人：目标就是角色位置，速度前视交给 3D 渲染层
+  if(!G) return;
+  const target = clamp(G.x - W*0.42, 0, WORLD_W - W);
+  G.cam.x += (target - G.cam.x) * Math.min(1, dt*6.5);
+}
+
+function nearestEnemy(maxD){
+  let best = null, bd = maxD || 1e9;
+  for(const e of G.enemies){
+    if(e.dead) continue;
+    const d = Math.abs(e.x - G.x);
+    if(d < bd){ bd = d; best = e; }
+  }
+  return best;
+}
+
+function updatePlayer(dt){
+  let mx = 0;
+  if(pmode === 'mobile' && joy.active){
+    mx = joy.nx;
+  } else {
+    if(keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+    if(keys['KeyD'] || keys['ArrowRight']) mx += 1;
+  }
+  mx = clamp(mx, -1, 1);
+  const modMove = (G.nightMod && G.nightMod.id === 'tide') ? 0.9 : 1;
+  if(mx !== 0) G.facing = mx > 0 ? 1 : -1;
+
+  const targetV = mx * G.speed * ST.move * modMove;
+  const accel = (G.dashT > 0) ? 0 : (G.onGround ? 2600 : 1700);
+  if(G.dashT <= 0){
+    if(G.vx < targetV) G.vx = Math.min(targetV, G.vx + accel*dt);
+    else if(G.vx > targetV) G.vx = Math.max(targetV, G.vx - accel*dt);
+  }
+  G.x += G.vx * dt;
+
+  G.vy += GRAV * dt;
+  G.y += G.vy * dt;
+
+  if(G.dashT > 0){
+    G.dashT -= dt;
+    G.vx = G.dashDir * 900;
+  } else {
+    G.airDash = false;
+  }
+
+  const wasGround = G.onGround;
+  G.onGround = false;
+  if(G.y >= GROUND){
+    G.y = GROUND; G.vy = 0; G.onGround = true;
+  }
+
+  if(G.onGround && !wasGround){
+    const impact = Math.min(1, Math.abs(G.lastVy || 0) / 900);
+    G.squash = 1 - 0.22 * impact;
+    if(impact > 0.22){
+      shake(3.5 * impact, 0.1);
+      for(let i=0;i<8 + Math.round(impact*8);i++){
+        const a = rand(-Math.PI, 0);
+        G.parts.push({ x:G.x + rand(-10,10), y:G.y - 1, vx:Math.cos(a)*rand(70,210), vy:rand(-50,-6), life:rand(0.2,0.42), max:0.42, size:rand(1.8,3.4), color:'#94a290', drag:0.9, grav:420 });
+      }
+    }
+  }
+
+  if(G.onGround){ G.coyote = 0.1; G.jumpsLeft = 1; }
+  else if(!wasGround){ G.coyote = Math.max(0, G.coyote - dt); }
+  G.lastVy = G.vy;
+  G.squash += (1 - G.squash) * Math.min(1, dt*13);
+
+  if(G.dashT > 0){
+    G.ghosts.push({ x:G.x, y:G.y, facing:G.facing, st:'dash', life:0.22 });
+    if(G.ghosts.length > 8) G.ghosts.shift();
+  }
+  for(const g of G.ghosts) g.life -= dt;
+  G.ghosts = G.ghosts.filter(function(g){ return g.life > 0; });
+
+  if(G.flash > 0) G.flash -= dt;
+
+  if(edge.jump){
+    edge.jump = false;
+    G.jumpBuf = 0.14;
+  }
+  if(G.jumpBuf > 0){
+    G.jumpBuf -= dt;
+    if(G.coyote > 0 || G.jumpsLeft > 0){
+      G.vy = JUMP_V;
+      G.onGround = false;
+      G.coyote = 0;
+      G.jumpsLeft--;
+      G.jumpBuf = 0;
+      G.squash = 1.16;
+      SFX.dodge();
+      for(let i=0;i<10;i++){
+        const a = Math.PI + rand(-0.9, 0.9);
+        G.parts.push({ x:G.x + rand(-6,6), y:G.y - 1, vx:Math.cos(a)*rand(60,190), vy:rand(-90,-20), life:rand(0.25,0.45), max:0.45, size:rand(2,3.6), color:'#9aa896', drag:0.9, grav:500 });
+      }
+    }
+  }
+
+  G.x = clamp(G.x, AR.x, AR.r);
+
+  // 朝向 / 瞄准
+  if(pmode === 'mobile'){
+    let aimTarget = null;
+    if(SAVE.opt('aimAssist')) aimTarget = nearestEnemy(320);
+    if(aimTarget && (G.weapon === 'gun' || G.weapon === 'blunderbuss')){
+      const n = norm(aimTarget.x - G.x, (aimTarget.y - aimTarget.h*0.55) - (G.y - 34));
+      G.aim = n;
+      G.facing = n.x >= 0 ? 1 : -1;
+    } else {
+      G.aim = { x:G.facing, y:0 };
+      if(aimTarget && Math.abs(aimTarget.x - G.x) < 220) G.facing = aimTarget.x > G.x ? 1 : -1;
+    }
+  } else {
+    const dx = pointer.x - G.x;
+    const dy = pointer.y - (G.y - 30);
+    const n = norm(dx, dy);
+    G.aim = n;
+    if(mx === 0 && Math.abs(dx) > 12) G.facing = dx > 0 ? 1 : -1;
+  }
+
+  // 攻击（结印期间禁用普通攻击）
+  if(G.atkCd > 0) G.atkCd -= dt;
+  const qteOn = window.QTE && QTE.isActive();
+  if(attackHeld && G.atkCd <= 0 && !qteOn && !G.qte){
+    playerAttack();
+  }
+
+  // 闪避
+  if(edge.dodge){
+    edge.dodge = false;
+    if(G.dodgeCd <= 0 && G.dashT <= 0 && (G.onGround || !G.airDash)){
+      if(qteOn && window.QTE) QTE.cancel('dodge');
+      G.dodgeCd = 2 * ST.dodgeCd;
+      G.dashT = 0.16;
+      G.dashDir = mx !== 0 ? (mx > 0 ? 1 : -1) : G.facing;
+      if(!G.onGround) G.airDash = true;
+      G.iframe = Math.max(G.iframe, 0.24);
+      SFX.dodge();
+      buzz(8);
+      burst(G.x, G.y - 24, '#9fd8ff', 10, 170, 2);
+      if(G.tut) G.tut.dodged = true;
+    }
+  }
+  if(edge.sk1){ edge.sk1 = false; requestSkill(0); }
+  if(edge.sk2){ edge.sk2 = false; requestSkill(1); }
+  if(edge.sk3){ edge.sk3 = false; requestSkill(2); }
+  if(edge.e){ edge.e = false; useItem(); }
+}
+
+/* ---------------- 敌人 ---------------- */
+function updateEnemies(dt){
+  G.tankGuard = false;
+  for(const e of G.enemies.slice()){
+    if(e.dead) continue;
+    if(e.flash > 0) e.flash -= dt;
+    if(e.stun > 0){ e.stun -= dt; continue; }
+    e.animT += dt;
+
+    // 燃烧
+    if(e.burn > 0){
+      e.burn -= dt;
+      e.hp -= (e.burnDmg || 6) * dt;
+      if(e.hp <= 0){ killEnemy(e); continue; }
+    }
+
+    e.x += e.kx * dt;
+    e.kx *= Math.pow(0.0015, dt);
+
+    const dx = G.x - e.x;
+    const adx = Math.abs(dx);
+    if(e.type !== 'boss') e.facing = dx > 0 ? 1 : -1;
+
+    if(e.type === 'boss'){
+      const ai = (typeof BOSS_AI !== 'undefined' && BOSS_AI[e.bossId]) ? BOSS_AI[e.bossId] : null;
+      if(ai) ai(e, dt, G);
+      else fallbackBoss(e, dt);
+    } else if(e.kind === 'melee'){
+      if(e.state === 'wind'){
+        e.stateT -= dt;
+        if(e.stateT <= 0){
+          e.state = 'idle'; e.atkCd = 1.2;
+          const box = e.facing > 0
+            ? { x1:e.x, x2:e.x + 62, y1:e.y - e.h - 10, y2:e.y + 4 }
+            : { x1:e.x - 62, x2:e.x, y1:e.y - e.h - 10, y2:e.y + 4 };
+          if(boxHit(box, bodyBox(G))) hitPlayer(e.dmg);
+          G.slashEnemy = { x:e.x, y:e.y - e.h*0.5, dir:e.facing, life:0.16, max:0.16 };
+        }
+      } else {
+        if(adx > 44) e.x += e.facing * e.spd * dt;
+        e.atkCd -= dt;
+        if(adx < 50 && Math.abs(G.y - e.y) < 70 && e.atkCd <= 0){ e.state = 'wind'; e.stateT = 0.38; }
+      }
+    } else if(e.kind === 'dog'){
+      e.t += dt;
+      if(e.state === 'idle'){
+        if(adx > 130) e.x += e.facing * e.spd * dt;
+        e.chargeCd -= dt;
+        if(e.chargeCd <= 0 && adx < 360){ e.state = 'wind'; e.stateT = 0.3; }
+      } else if(e.state === 'wind'){
+        e.stateT -= dt;
+        if(e.stateT <= 0){ e.state = 'charge'; e.stateT = 0.34; SFX.hit(); }
+      } else if(e.state === 'charge'){
+        e.stateT -= dt;
+        e.x += e.facing * 520 * dt;
+        if(boxHit(bodyBox(e), bodyBox(G))){ hitPlayer(e.dmg); e.state='idle'; e.chargeCd = rand(1.6,2.6); }
+        if(e.stateT <= 0){ e.state = 'idle'; e.chargeCd = rand(1.4,2.2); }
+      }
+    } else if(e.kind === 'gunner'){
+      if(adx > 300) e.x += e.facing * e.spd * dt;
+      else if(adx < 190) e.x -= e.facing * e.spd * 0.9 * dt;
+      e.shotCd -= dt;
+      if(e.shotCd <= 0 && adx < 620){
+        e.shotCd = rand(1.7, 2.3);
+        const ang = Math.atan2((G.y - 32) - (e.y - 32), G.x - e.x) + rand(-0.05, 0.05);
+        ebulletsPush(e.x + e.facing*16, e.y - 34, { x:Math.cos(ang), y:Math.sin(ang) }, 470, e.dmg, '#e0a15a', 6);
+        SFX.shoot();
+      }
+    } else if(e.kind === 'shield'){
+      if(adx > 46) e.x += e.facing * e.spd * dt;
+      e.atkCd -= dt;
+      if(adx < 54 && Math.abs(G.y - e.y) < 70 && e.atkCd <= 0){
+        e.atkCd = 1.6;
+        const box = e.facing > 0
+          ? { x1:e.x, x2:e.x + 56, y1:e.y - e.h, y2:e.y + 4 }
+          : { x1:e.x - 56, x2:e.x, y1:e.y - e.h, y2:e.y + 4 };
+        if(boxHit(box, bodyBox(G))) hitPlayer(e.dmg);
+        G.slashEnemy = { x:e.x, y:e.y - e.h*0.5, dir:e.facing, life:0.16, max:0.16 };
+      }
+    } else if(e.kind === 'thrower'){
+      if(adx > 360) e.x += e.facing * e.spd * dt;
+      else if(adx < 220) e.x -= e.facing * e.spd * 0.8 * dt;
+      e.shotCd -= dt;
+      if(e.shotCd <= 0 && adx < 520){
+        e.shotCd = rand(2.2, 3.0);
+        const tx = G.x + rand(-40, 40);
+        const dir = norm(tx - e.x, -1);
+        ebulletsPush(e.x + e.facing*14, e.y - 40, dir, 420, e.dmg, '#c9a15a', 7, { grav: 900, lob: true, landX: tx });
+        SFX.throw();
+      }
+    } else if(e.kind === 'bomber'){
+      if(adx > 30) e.x += e.facing * e.spd * dt;
+      if(adx < 56 || e.hp < e.maxHp * 0.3){
+        e.dead = true;
+        const i = G.enemies.indexOf(e); if(i >= 0) G.enemies.splice(i, 1);
+        const r = 120;
+        if(Math.abs(G.x - e.x) < r) hitPlayer(e.dmg);
+        burst(e.x, e.y - 24, '#ff7a4a', 40, 360, 5.4, { ring: r });
+        shake(7, 0.24);
+        dropChest(e.x, e.y);
+        G.kills++;
+      }
+    } else if(e.kind === 'assassin'){
+      e.t += dt;
+      if(e.t > 3.2 && adx > 40){
+        e.t = 0;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const nx = clamp(G.x + side * rand(50, 90), AR.x+20, AR.r-20);
+        burst(e.x, e.y - 20, '#8a6ab8', 10, 160, 2.4);
+        e.x = nx;
+        burst(e.x, e.y - 20, '#b18aff', 12, 190, 2.6);
+        e.facing = G.x > e.x ? 1 : -1;
+      }
+      if(adx > 40) e.x += e.facing * e.spd * dt;
+      e.atkCd -= dt;
+      if(adx < 52 && e.atkCd <= 0){
+        e.atkCd = 1.1;
+        hitPlayer(e.dmg);
+        G.slashEnemy = { x:e.x, y:e.y - e.h*0.5, dir:e.facing, life:0.16, max:0.16 };
+      }
+    } else if(e.kind === 'brute'){
+      if(adx > 60) e.x += e.facing * e.spd * dt;
+      e.atkCd -= dt;
+      if(adx < 76 && e.atkCd <= 0){
+        e.atkCd = 2.4;
+        if(boxHit(bodyBox(e), bodyBox(G))) hitPlayer(e.dmg);
+        ebulletsPush(e.x, e.y - 20, { x:1, y:0 }, 340, e.dmg*0.7, '#c9a15a', 9);
+        ebulletsPush(e.x, e.y - 20, { x:-1, y:0 }, 340, e.dmg*0.7, '#c9a15a', 9);
+        shake(8, 0.3);
+        burst(e.x, e.y - 6, '#c9a15a', 26, 280, 4, { ring: 100 });
+        G.slashEnemy = { x:e.x, y:e.y - e.h*0.5, dir:e.facing, life:0.2, max:0.2 };
+      }
+    }
+
+    e.x = clamp(e.x, AR.x + e.r, AR.r - e.r);
+    e.y = GROUND;
+  }
+}
+
+/* BOSS 兜底（bosses.js 未加载时的简单 AI） */
+function spawnAdd(type, x){
+  if(!G) return null;
+  const e = spawnEnemy(type || 'melee', x);
+  return e;
+}
+function pullPlayer(dir, dist){
+  if(!G || G.over) return;
+  G.x = clamp(G.x + (dir || 1) * (dist || 200), AR.x, AR.r);
+  G.vx = (dir || 1) * (dist || 200) * 2;
+  shake(5, .16);
+  burst(G.x, G.y - 24, '#5b8fd6', 12, 160, 2.4, { noRing:true });
+}
+
+function fallbackBoss(b, dt){
+  b.t += dt;
+  b.facing = (G.x > b.x) ? 1 : -1;
+  if(b.phase === 1 && b.hp < b.maxHp * 0.5){ b.phase = 2; b.spd = 132; addText(b.x, b.y - b.h - 20, '堂口发狠', '#ff8a5c', 18); shake(12, 0.4); }
+  const adx = Math.abs(G.x - b.x);
+  if(adx > 84) b.x += b.facing * b.spd * dt;
+  if(adx < 96 && Math.abs(G.y - b.y) < 100 && (b.atkCd || 0) <= 0){ b.atkCd = 1.2; hitPlayer(b.dmg); }
+  b.atkCd = (b.atkCd || 0) - dt;
+  if(b.mode === 'volley'){
+    b.telegraph -= dt;
+    if(b.telegraph <= 0){
+      const cnt = b.phase === 2 ? 5 : 3;
+      for(let i=0;i<cnt;i++){
+        const ang = Math.atan2((G.y - 30) - (b.y - 50), G.x - b.x) + (i - (cnt-1)/2) * 0.17;
+        ebulletsPush(b.x + b.facing*20, b.y - 52, { x:Math.cos(ang), y:Math.sin(ang) }, 430, 10, '#ff7b4a', 7);
+      }
+      b.mode = 'chase'; b.modeT = 1.5;
+    }
+  } else if(b.mode === 'dash'){
+    b.x += b.facing * 900 * dt;
+    b.modeT -= dt;
+    if(boxHit(bodyBox(b), bodyBox(G))) hitPlayer(b.dmg * 1.2);
+    if(b.modeT <= 0){ b.mode = 'chase'; b.modeT = 1.3; }
+  } else {
+    b.modeT -= dt;
+    if(b.modeT <= 0){
+      b.mode = (Math.random() < 0.5) ? 'volley' : 'dash';
+      b.telegraph = 0.5; b.modeT = 0.4;
+    }
+  }
+  b.x = clamp(b.x, AR.x + b.r, AR.r - b.r);
+  b.y = GROUND;
+}
+
+/* ---------------- 帮手 ---------------- */
+function updateAllies(dt){
+  const all = [];
+  for(const h of G.helpers) all.push(h);
+  for(const a of G.allies) all.push(a);
+  G.tankGuard = false;
+
+  for(const a of all){
+    if(a.dead) continue;
+    if(a.life < 900){ a.life -= dt; if(a.life <= 0){ a.dead = true; continue; } }
+    if(a.flash > 0) a.flash -= dt;
+    if(a.atkCd > 0) a.atkCd -= dt;
+
+    const def = HELPERS[a.id] || HELPERS.brawler;
+    if(a.role === 'heal'){
+      if(a.atkCd <= 0){
+        a.atkCd = a.cd || 2.6;
+        if(G.hp < G.maxHp){
+          G.hp = Math.min(G.maxHp, G.hp + (a.heal || 4) * ST.allyDmg * 2);
+          burst(G.x, G.y - 30, '#9fd0b8', 6, 100, 2, { noRing:true });
+          addText(G.x, G.y - 72, '+', '#9fd0b8', 13);
+        }
+      }
+      a.x += ((G.x - a.x) * Math.min(1, dt*1.6));
+      a.facing = (G.facing);
+      continue;
+    }
+
+    let best = null, bd = 1e9;
+    for(const e of G.enemies){
+      if(e.dead) continue;
+      const d = Math.abs(e.x - a.x);
+      if(d < bd){ bd = d; best = e; }
+    }
+    if(best){
+      a.facing = best.x > a.x ? 1 : -1;
+      if(a.role === 'ranged'){
+        if(bd < 120) a.x -= a.facing * 120 * dt;
+        else if(bd > 300) a.x += a.facing * 150 * dt;
+        if(bd < 460 && a.atkCd <= 0){
+          a.atkCd = a.cd || 1.1;
+          const ang = Math.atan2((best.y - best.h*0.55) - (a.y - 26), best.x - a.x);
+          ebulletsPush(a.x + a.facing*12, a.y - 26, { x:Math.cos(ang), y:Math.sin(ang) }, 620, (a.dmg||9)*ST.allyDmg, '#8fd8b8', 5);
+          SFX.shoot();
+        }
+      } else {
+        if(bd > 34) a.x += a.facing * 200 * dt;
+        if(bd < 46 && a.atkCd <= 0){
+          a.atkCd = a.cd || 0.65;
+          damageEnemy(best, (a.dmg||10)*ST.allyDmg, a.facing, false);
+          a.swing = { t:0, dir:a.facing };
+        }
+      }
+      if(a.role === 'tank' && Math.abs(a.x - G.x) < 90) G.tankGuard = true;
+    } else {
+      if(Math.abs(a.x - G.x) > 80){
+        a.facing = G.x > a.x ? 1 : -1;
+        a.x += a.facing * 240 * dt;
+      }
+      if(a.role === 'tank' && Math.abs(a.x - G.x) < 90) G.tankGuard = true;
+    }
+    a.x = clamp(a.x, AR.x + a.r, AR.r - a.r);
+    a.y = GROUND;
+  }
+  // 清理临时帮手
+  G.allies = G.allies.filter(function(a){ return !a.dead; });
+  G.helpers = G.helpers.filter(function(a){ return !a.dead; });
+}
+
+/* ---------------- 子弹 ---------------- */
+function ebulletsPush(x, y, dir, spd, dmg, color, r, opt){
+  if(!G) return;
+  opt = opt || {};
+  G.ebullets.push({
+    x:x, y:y, vx:dir.x*spd, vy:dir.y*spd,
+    r: r || 5, dmg:dmg, color: color || '#e05a4a', life:3,
+    grav: opt.grav || 0, lob: !!opt.lob, landX: opt.landX, explodeR: opt.explodeR || 0
+  });
+}
+
+function explodeAt(x, y, r, dmg, color){
+  if(!G) return;
+  burst(x, y, color || '#ff8a4a', 40, 380, 5, { ring: r, up: 50 });
+  shake(9, 0.26);
+  if(Math.abs(G.x - x) < r && Math.abs((G.y - 30) - y) < r + 40) hitPlayer(dmg);
+  for(const e of G.enemies.slice()){
+    if(e.dead) continue;
+    if(Math.hypot(e.x - x, (e.y - e.h*0.5) - y) < r + e.r){
+      damageEnemy(e, dmg * 0.7, e.x >= x ? 1 : -1, false);
+    }
+  }
+}
+
+function updateBullets(dt){
+  for(const b of G.bullets.slice()){
+    b.life -= dt;
+    if(b.grav) b.vy += b.grav * dt;
+    b.x += b.vx*dt; b.y += b.vy*dt;
+    if(b.life <= 0 || b.x < AR.x-80 || b.x > AR.r+80 || b.y < -80 || b.y > GROUND+40){
+      G.bullets.splice(G.bullets.indexOf(b),1);
+      continue;
+    }
+    let dead = false;
+    for(const e of G.enemies.slice()){
+      if(e.dead) continue;
+      if(!boxHit({ x1:b.x-b.r, x2:b.x+b.r, y1:b.y-b.r, y2:b.y+b.r }, bodyBox(e))) continue;
+      damageEnemy(e, b.dmg, Math.sign(b.vx) || 1, b.crit);
+      if(ST.explode > 0){
+        for(let k=0;k<ST.explode;k++){
+          burst(b.x, b.y, '#ffb35a', 8, 200, 2.6, { ring: 50 });
+          for(const e2 of G.enemies.slice()){
+            if(e2 === e || e2.dead) continue;
+            if(Math.abs(e2.x - b.x) < 70 && Math.abs((e2.y - e2.h*0.5) - b.y) < 70) damageEnemy(e2, b.dmg * 0.35, Math.sign(b.vx)||1, false);
+          }
+        }
+      }
+      b.hits = (b.hits||0) + 1;
+      if(b.hits > (b.pierce||0)){ dead = true; break; }
+    }
+    if(dead) G.bullets.splice(G.bullets.indexOf(b),1);
+  }
+
+  for(const b of G.ebullets.slice()){
+    b.life -= dt;
+    if(b.grav) b.vy += b.grav * dt;
+    b.x += b.vx*dt; b.y += b.vy*dt;
+
+    if(b.lob && b.y >= GROUND){
+      explodeAt(b.x, GROUND - 8, 92, b.dmg * 1.2, b.color);
+      G.ebullets.splice(G.ebullets.indexOf(b),1);
+      continue;
+    }
+    if(b.life <= 0 || b.x < AR.x-100 || b.x > AR.r+100 || b.y < -100 || b.y > GROUND+60){
+      G.ebullets.splice(G.ebullets.indexOf(b),1);
+      continue;
+    }
+    if(G.iframe <= 0 && boxHit({ x1:b.x-b.r, x2:b.x+b.r, y1:b.y-b.r, y2:b.y+b.r }, bodyBox(G))){
+      hitPlayer(b.dmg);
+      G.ebullets.splice(G.ebullets.indexOf(b),1);
+    }
+  }
+
+  // 玩家留下的尖刺
+  for(const s of G.spikes){
+    s.tick -= dt;
+    if(s.tick > 0) continue;
+    s.tick = 0.45;
+    for(const e of G.enemies.slice()){
+      if(e.dead) continue;
+      if(Math.abs(e.x - s.x) < s.r + e.r && e.y <= GROUND) damageEnemy(e, s.dmg * ST.dmg, 0, false);
+    }
+  }
+  G.spikes = G.spikes.filter(function(s){ return s.life > 0 && (s.life -= dt) > 0; });
+}
+
+function updatePickups(dt){
+  for(const p of G.pickups.slice()){
+    p.life -= dt;
+    p.t = (p.t || 0) + dt;
+    const d = Math.hypot(p.x - G.x, p.y - (G.y - 30));
+    if(d < 120 || p.t > 0.5){
+      const spd = 620;
+      const n = norm(G.x - p.x, (G.y - 30) - p.y);
+      p.x += n.x * spd * dt;
+      p.y += n.y * spd * dt;
+    }
+    if(d < 26){
+      G.silver += p.v;
+      SFX.coin();
+      G.pickups.splice(G.pickups.indexOf(p),1);
+      continue;
+    }
+    if(p.life <= 0) G.pickups.splice(G.pickups.indexOf(p),1);
+  }
+}
+
+function updateFx(dt){
+  for(const p of G.parts){
+    p.life -= dt;
+    if(p.kind === 'ring') continue;
+    p.x += p.vx*dt; p.y += p.vy*dt;
+    p.vy += (p.grav || 0)*dt;
+    p.vx *= Math.pow(p.drag || 0.95, dt*60);
+  }
+  G.parts = G.parts.filter(function(p){ return p.life > 0; });
+  for(const t of G.texts){
+    t.life -= dt;
+    t.y += t.vy*dt;
+  }
+  G.texts = G.texts.filter(function(t){ return t.life > 0; });
+  if(G.slashEnemy){ G.slashEnemy.life -= dt; if(G.slashEnemy.life <= 0) G.slashEnemy = null; }
+  if(G.swing){ G.swing.t += dt; if(G.swing.t > G.swing.dur) G.swing = null; }
+}
+
+/* ---------------- 教程 ---------------- */
+function updateTutorial(dt){
+  if(!G || !G.tut) return;
+  const tut = G.tut;
+  if(tut.step === 0){
+    if(Math.abs(G.x - tut.target.x) < 46){
+      tut.step = 1;
+      updateTutorialText();
+      SFX.pick();
+    }
+  } else if(tut.step === 1){
+    if(G.dummy && G.dummy.hp <= 0){
+      tut.step = 2;
+      updateTutorialText();
+      SFX.pick();
+    }
+  } else if(tut.step === 2){
+    if(tut.dodged && G.tutChest && Math.abs(G.x - G.tutChest.x) < 90 && G.y > GROUND - 50){
+      // 开箱由 F/开箱键走 UI 的 openChestPanel(tut)
+      tut.ready = true;
+    }
+  }
+}
+
+/* ---------------- 物品 ---------------- */
+function addItem(id, n){
+  if(!G || !ITEMS[id]) return;
+  n = n || 1;
+  let left = n;
+  const max = ITEMS[id].max || 9;
+  for(const slot of G.items){
+    if(left <= 0) break;
+    if(slot && slot.id === id){
+      const can = Math.min(left, max - slot.n);
+      slot.n += can; left -= can;
+    }
+  }
+  for(let i=0;i<G.items.length && left>0;i++){
+    if(!G.items[i]){
+      const can = Math.min(left, max);
+      G.items[i] = { id:id, n:can }; left -= can;
+    }
+  }
+  if(typeof renderItems === 'function') renderItems();
+  if(left < n) addText(G.x, G.y - 74, ITEMS[id].name + ' +' + (n-left), '#e8b46a', 14);
+  return left;
+}
+function useItem(){
+  if(!G || state !== 'game' || paused || G.over) return;
+  let i = G.itemSel;
+  if(!G.items[i]){
+    i = G.items.findIndex(function(x){ return !!x; });
+    if(i < 0){ addText(G.x, G.y - 70, '物品栏是空的', '#8b9791', 14); return; }
+    G.itemSel = i;
+  }
+  useItemAt(i);
+}
+function useItemAt(i){
+  if(!G || state !== 'game' || paused || G.over) return;
+  const it = G.items[i];
+  if(!it) return;
+  const def = ITEMS[it.id];
+  if(!def) return;
+  audioInit();
+  const power = ST.itemPower || 1;
+
+  if(it.id === 'bomb' || it.id === 'missile'){
+    const big = (it.id === 'missile');
+    const ex = clamp(G.x + G.facing * (big ? 130 : 92), AR.x, AR.r);
+    const ey = G.y - 16;
+    const radius = big ? 250 : 132;
+    const dmg = (big ? 260 : 95) * ST.dmg * power;
+    for(const e of G.enemies.slice()){
+      const d = Math.hypot(e.x - ex, e.y - ey);
+      if(d > radius) continue;
+      const fall = 1 - 0.5 * (d / radius);
+      damageEnemy(e, dmg * fall, e.x >= ex ? 1 : -1, false);
+    }
+    if(Math.abs(G.x - ex) < radius * 0.55){
+      G.hp = Math.max(1, G.hp - (big ? 26 : 12));
+      G.hurtT = 0.3;
+      G.iframe = Math.max(G.iframe, 0.35);
+      shake(8, 0.24);
+    }
+    burst(ex, ey, big ? '#e06a52' : '#e8b46a', big ? 60 : 36, big ? 520 : 400, big ? 6.5 : 5, { ring: radius, up: 60 });
+    G.flash = Math.max(G.flash, big ? 0.12 : 0.07);
+    shake(big ? 16 : 9, big ? 0.4 : 0.24);
+    SFX.crit();
+    addText(ex, ey - 40, big ? '轰' : '炸', '#f0cf94', big ? 24 : 18);
+  } else if(it.id === 'med'){
+    G.hp = Math.min(G.maxHp, G.hp + 30 * power);
+    burst(G.x, G.y - 30, '#9fd0b8', 18, 220, 3.4, { ring: 90 });
+    addText(G.x, G.y - 64, '+' + Math.round(30*power) + ' HP', '#9fd0b8', 16);
+    SFX.pick();
+  } else if(it.id === 'cards'){
+    const c = pick(CARDS);
+    if(c) addCard(c.id);
+    SFX.chest();
+  } else if(it.id === 'oilflask'){
+    const ex = clamp(G.x + G.facing * 150, AR.x, AR.r);
+    for(const e of G.enemies.slice()){
+      if(Math.abs(e.x - ex) > 130) continue;
+      damageEnemy(e, 35 * ST.dmg * power, G.facing, false);
+      if(!e.dead){ e.burn = 4; e.burnDmg = 7 * ST.dmg * power; }
+    }
+    burst(ex, G.y - 10, '#ff8a4a', 40, 300, 4.6, { ring: 130 });
+    SFX.fire();
+  } else if(it.id === 'knifeitem'){
+    const ang = Math.atan2(G.aim.y, G.aim.x);
+    for(let k=0;k<3;k++){
+      const off = (k-1) * 0.11;
+      G.bullets.push({ x:G.x + Math.cos(ang)*20, y:G.y - 34 + Math.sin(ang)*12,
+        vx:Math.cos(ang+off)*1100, vy:Math.sin(ang+off)*1100,
+        r:4, dmg:22 * ST.dmg * power, life:0.9, pierce:1, hits:0, crit:false, grav:0 });
+    }
+    SFX.throw();
+  } else if(it.id === 'smoke'){
+    for(const e of G.enemies){
+      if(e.type === 'boss') continue;
+      if(Math.abs(e.x - G.x) < 230) e.stun = Math.max(e.stun||0, 1.8);
+    }
+    G.iframe = Math.max(G.iframe, 0.7);
+    burst(G.x, G.y - 26, '#a9b0b9', 30, 180, 5, { ring: 220 });
+    SFX.smoke();
+    addText(G.x, G.y - 70, '烟雾', '#cfd6de', 15);
+  }
+
+  it.n--;
+  if(it.n <= 0) G.items[i] = null;
+  if(typeof renderItems === 'function') renderItems();
+  if(typeof updateHud === 'function') updateHud();
+}

@@ -2,18 +2,12 @@
 
 > 清夜开堂，天亮收尸。
 
-网页即点即玩：https://czy-cmd.github.io/clean-night/1.0/
+- **2.0（推荐，3D）**：https://czy-cmd.github.io/clean-night/2.0/
+- **1.0（归档，横版 2D）**：https://czy-cmd.github.io/clean-night/1.0/
 
-## 结构
+## 2.0
 
-```
-1.0/
-  index.html
-  css/style.css
-  js/  data core run combat render ui input main
-```
+3D 夜码头 / 8 种 BOSS / 无尽逐夜变难 / 五类清夜铺子 / 扩充宝箱与唯一·叠加规则 / 移动端实体攻击键 / 桌面 4~12 箭头·4~8 秒技能结印 / 镜头只跟角色。
 
-## 操作
-
-- 电脑端：WASD 移动 / 鼠标左键攻击 / 空格闪避 / Q E 技能 / F 开箱 / ESC 暂停
-- 移动端：左半屏摇杆 / 右半屏点击攻击 / 右下圆钮闪避与技能
+源码在 `2.0/`，本地直接打开 `2.0/index.html` 或在本目录 `python -m http.server`。
+three.js r149 MIT，见 `2.0/js/vendor/THREE-LICENSE.txt`。
