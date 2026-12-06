@@ -1239,3 +1239,8 @@ body.touch-mode #hud .items{top:max(100px,calc(env(safe-area-inset-top) + 90px))
 @keyframes gnoticeOut{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-14px)}}
 .qte-arrow .k{font-size:13px;line-height:1.1;font-weight:700;color:#ffe9a3;letter-spacing:.04em;}
 .qte-arrow .n{font-size:9px;line-height:1;color:#9a8a52;}
+
+/* 自由视角状态 */
+#freeViewChip{font-size:10px;letter-spacing:.08em;color:#ffcf5a;border:1px solid rgba(201,162,39,.55);
+  background:rgba(20,16,7,.85);padding:3px 8px;line-height:1.4;white-space:nowrap;}
+body.touch-mode #freeViewChip{display:none !important;}

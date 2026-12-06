@@ -256,7 +256,8 @@ let pmode = 'desktop';    // 当前操作方式
 let G = null;             // 当前局
 let paused = false;       // 面板级冻结
 let devType = 'desktop';  // 设备检测结果
-const pointer = { x:0, y:0, down:false };
+const pointer = { x:0, y:0, down:false, sx:window.innerWidth/2, sy:window.innerHeight/2 };
+let freeView = false;
 const keys = Object.create(null);
 const edge = { dodge:false, sk1:false, sk2:false, sk3:false, use:false, jump:false, e:false };
 

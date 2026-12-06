@@ -68,6 +68,9 @@ function setupInput(){
     if((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat) edge.jump = true;
     if(e.code === 'KeyK' && !e.repeat) marketOpen();
     if(e.code === 'KeyV' && !e.repeat) cycleView();
+    if(e.code === 'KeyH' && !e.repeat){
+      if(pmode === 'desktop' && !(window.QTE && QTE.isActive())) toggleFreeView();
+    }
     if(e.code === 'KeyL' && !e.repeat) nextNight();
     if(/^Digit[1-6]$/.test(e.code) && !e.repeat) switchWeapon(parseInt(e.code.slice(5), 10) - 1);
     if(e.code === 'KeyI' && !e.repeat) edge.sk1 = true;
@@ -93,6 +96,7 @@ function setupInput(){
     if(pmode !== 'desktop') return;
     const p = toWorld(e);
     pointer.x = p.x; pointer.y = p.y;
+    pointer.sx = e.clientX; pointer.sy = e.clientY;
   });
   cv.addEventListener('mousedown', function(e){
     if(e.button !== 0) return;
@@ -100,6 +104,7 @@ function setupInput(){
     if(pmode !== 'desktop') return;
     const p = toWorld(e);
     pointer.x = p.x; pointer.y = p.y;
+    pointer.sx = e.clientX; pointer.sy = e.clientY;
     if(state !== 'game' || paused || !G || G.over) return;
     if(window.QTE && QTE.isActive()) return;
     attackHeld = true;

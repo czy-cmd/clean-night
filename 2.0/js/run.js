@@ -105,6 +105,7 @@ function recomputeStats(){
 /* ---------------- 开局 ---------------- */
 function startRun(mode){
   audioInit();
+  if(typeof setFreeView === 'function') setFreeView(false);
   mode = (mode === 'story') ? 'story' : 'endless';
   const gear = SAVE.data.gear || {};
   const savedSkills = SAVE.data.skills || {};

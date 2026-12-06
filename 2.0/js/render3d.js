@@ -11,7 +11,7 @@ const Renderer3D = (function(){
   let quality = 'auto';
   let dpr = 1, W3 = 1280, H3 = 720, aspect = 16/9;
   let t = 0, last = 0, fps = 60, lowT = 0, autoScale = 1;
-  let root = null, menuRoot = null, menuGuy = null;
+  let root = null, menuRoot = null, menuGuy = null, menuWalk = 600;
   let entityRoot = null;
   let rain = null, rainGeo = null, rainPos = null, rainBase = 420, rainMax = 700;
   let waterMat = null;
@@ -25,11 +25,15 @@ const Renderer3D = (function(){
     pickups: new Map(), spikes: new Map(), texts: new Map()
   };
   const parts = [];
+  const PMAX = 600;
+  let particlePts = null, particleGeo = null, particlePos = null, particleCol = null, particleSize = null, particleAlpha = null;
+  const colorCache = {};
   const marks = [];
   let qteRing = null;
   let tutRoot = null, tutRing = null, tutBeam = null, tutArrow = null, tutTargetLabel = null;
   let tutDummy = null, tutDummyLabel = null, tutChest = null;
   let viewMode = 'threeQuarter';
+  let freeViewMode = false;
   const slashArcs = [];
   let muzzle = null;
 
@@ -312,6 +316,26 @@ const Renderer3D = (function(){
       root.add(s);
     }
 
+    // 粒子：单个 Points 绘制，避免每个粒子一个 draw call
+    particleGeo = new THREE.BufferGeometry();
+    particlePos = new Float32Array(PMAX * 3);
+    particleCol = new Float32Array(PMAX * 3);
+    particleSize = new Float32Array(PMAX);
+    particleAlpha = new Float32Array(PMAX);
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+    particleGeo.setAttribute('color', new THREE.BufferAttribute(particleCol, 3));
+    particleGeo.setAttribute('size', new THREE.BufferAttribute(particleSize, 1));
+    particleGeo.setAttribute('alpha', new THREE.BufferAttribute(particleAlpha, 1));
+    particleGeo.setDrawRange(0, 0);
+    const partMat = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: env.glow } },
+      transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+      vertexShader: 'attribute vec3 color; attribute float size; attribute float alpha; varying vec3 vColor; varying float vAlpha; void main(){ vColor=color; vAlpha=alpha; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=clamp(size*(300.0/max(1.0,-mv.z)),1.0,160.0); gl_Position=projectionMatrix*mv; }',
+      fragmentShader: 'uniform sampler2D uMap; varying vec3 vColor; varying float vAlpha; void main(){ vec4 t=texture2D(uMap,gl_PointCoord); gl_FragColor=vec4(vColor,1.0)*t; gl_FragColor.a*=vAlpha; }'
+    });
+    particlePts = new THREE.Points(particleGeo, partMat);
+    particlePts.frustumCulled = false; particlePts.renderOrder = 4; entityRoot.add(particlePts);
+
     // 菜单人物
     menuGuy = makeHuman({ coat:0x0c1418, trim:0xc9a227, skin:0xb98a63, hat:0x1a2226, blade:0xcfd8e0 });
     menuGuy.position.set(0,0,0);
@@ -562,15 +586,15 @@ const Renderer3D = (function(){
     if(!u) return;
     g.position.set(e.x, GROUND - e.y, (opt && opt.z) || 0);
     const f = (e.facing == null ? 1 : e.facing);
-    g.rotation.y = f > 0 ? -Math.PI/2 : Math.PI/2;
+    g.rotation.y = f > 0 ? Math.PI/2 : -Math.PI/2;
     const walk = Math.abs(e.vx || 0) > 8 || (e.state === 'charge') ? 1 : 0;
     const sp = (e.animT || 0) * 10;
-    const swing = Math.sin(sp) * (walk ? .55 : .08);
+    const swing = Math.sin(sp) * (walk ? .92 : .08);
     u.legL.rotation.x = swing;
     u.legR.rotation.x = -swing;
-    u.armL.rotation.x = -swing * .8;
-    u.armR.rotation.x = swing * .8;
-    u.body.position.y = (walk ? Math.abs(Math.sin(sp)) * 2 : Math.sin((e.animT || 0) * 2) * 1.2);
+    u.armL.rotation.x = -swing * 1.05;
+    u.armR.rotation.x = swing * .95;
+    u.body.position.y = (walk ? Math.abs(Math.sin(sp)) * 3.1 : Math.sin((e.animT || 0) * 2) * 1.2);
     // 攻击
     if(e.swing || (e.type === 'boss' && (e.mode === 'dash' || e.mode === 'charge'))){
       u.armR.rotation.x = -1.5 + Math.sin((e.animT || 0) * 24) * .5;
@@ -604,7 +628,7 @@ const Renderer3D = (function(){
   function animateDog(g, e, dt){
     const u = g.userData; if(!u) return;
     g.position.set(e.x, GROUND - e.y, 0);
-    g.rotation.y = (e.facing == null ? 1 : e.facing) > 0 ? -Math.PI/2 : Math.PI/2;
+    g.rotation.y = (e.facing == null ? 1 : e.facing) > 0 ? Math.PI/2 : -Math.PI/2;
     const sp = (e.animT || 0) * 16;
     u.legL.rotation.x = Math.sin(sp) * .5; u.legR.rotation.x = -Math.sin(sp) * .5;
     u.body.position.y = Math.abs(Math.sin(sp)) * 1.4;
@@ -663,7 +687,15 @@ const Renderer3D = (function(){
 
     // 相机（严格跟角色位置，鼠标不参与）
     const vx = G.vx || 0;
-    const targetX = G.x + clamp(vx * 0.18, -70, 70);
+    let freeNx = 0, freeNy = 0;
+    if(freeViewMode && (typeof pmode === 'undefined' || pmode === 'desktop')){
+      const sw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1280;
+      const sh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 720;
+      freeNx = clamp(((pointer.sx || sw/2) / sw - .5) * 2, -1, 1);
+      freeNy = clamp(((pointer.sy || sh/2) / sh - .5) * 2, -1, 1);
+    }
+    let targetX = G.x + clamp(vx * 0.26, -100, 100);
+    if(freeViewMode) targetX = G.x + freeNx * 620;
     if(camX === null) camX = targetX;
     camX += (targetX - camX) * Math.min(1, dt * 4.2);
     const jumpY = clamp((GROUND - (G.y || GROUND)) * 0.22, 0, 90);
@@ -683,8 +715,10 @@ const Renderer3D = (function(){
       swingKick = (G.swing.dir || 1) * (1 - k) * 22 * power;
       swingPunch = (1 - k) * 14 * power;
     }
-    camera.position.set(camX + offX + sx + swingKick, baseY + sy + jumpY, baseZ * distMul - hitZoom - swingPunch);
-    camera.lookAt(camX + offX + 80 + sx*0.3 + swingKick*0.5, lookY + sy*0.2, lookZ);
+    const camPosY = freeViewMode ? (baseY + freeNy * 170) : (baseY + sy + jumpY);
+    const lookAtY = freeViewMode ? (lookY + freeNy * 65) : (lookY + sy*0.2);
+    camera.position.set(camX + offX + sx + swingKick, camPosY, baseZ * distMul - hitZoom - swingPunch);
+    camera.lookAt(camX + offX + 80 + sx*0.3 + swingKick*0.5, lookAtY, lookZ);
     camera.updateProjectionMatrix();
 
     updateLights(G);
@@ -898,24 +932,36 @@ const Renderer3D = (function(){
     }
   }
 
+  function hexRgb(hex){
+    const h = (typeof hex === 'string') ? hex : '#ffffff';
+    if(colorCache[h]) return colorCache[h];
+    let v = h.replace('#','');
+    if(v.length === 3) v = v[0]+v[0]+v[1]+v[1]+v[2]+v[2];
+    const n = parseInt(v,16);
+    const out = [((n>>16)&255)/255, ((n>>8)&255)/255, (n&255)/255];
+    colorCache[h] = out; return out;
+  }
   function syncParts(G){
+    if(!particlePts || !particleGeo) return;
     const src = G.parts || [];
-    const max = (quality === 'low') ? 90 : (isMobile() ? 150 : 260);
-    for(let i=0;i<max;i++){
-      let s = parts[i];
-      if(!s){
-        s = new THREE.Sprite(new THREE.SpriteMaterial({ map: env.glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-        s.visible = false; entityRoot.add(s); parts[i] = s;
-      }
+    const n = Math.min(src.length, PMAX);
+    for(let i=0;i<n;i++){
       const p = src[i];
-      if(!p){ s.visible = false; continue; }
-      s.visible = true;
-      s.position.set(p.x, GROUND - p.y, 4);
-      s.material.color.set(p.color || 0xffffff);
-      s.material.opacity = clamp(p.life / (p.max || .9), 0, 1) * .9;
-      const size = p.kind === 'ring' ? (p.r0 || 6) + (p.grow || 120) * (1 - p.life/(p.max||.36)) : (p.size || 3) * 3.2;
-      s.scale.set(size, size, 1);
+      particlePos[i*3] = p.x;
+      particlePos[i*3+1] = GROUND - p.y;
+      particlePos[i*3+2] = 4;
+      const rgb = hexRgb(p.color);
+      particleCol[i*3] = rgb[0]; particleCol[i*3+1] = rgb[1]; particleCol[i*3+2] = rgb[2];
+      const sizeWorld = (p.kind === 'ring') ? ((p.r0 || 6) + (p.grow || 120) * (1 - p.life/(p.max||.36))) : ((p.size || 3) * 3.2);
+      particleSize[i] = (p.kind === 'ring') ? sizeWorld * 0.9 : sizeWorld * 2.6;
+      particleAlpha[i] = clamp(p.life / (p.max || .9), 0, 1) * .9;
     }
+    particleGeo.setDrawRange(0, n);
+    particleGeo.attributes.position.needsUpdate = true;
+    particleGeo.attributes.color.needsUpdate = true;
+    particleGeo.attributes.size.needsUpdate = true;
+    particleGeo.attributes.alpha.needsUpdate = true;
+    particlePts.visible = n > 0;
   }
 
   function textTexture(txt, color, size){
@@ -999,17 +1045,23 @@ const Renderer3D = (function(){
   }
   let camX = null, camY = 340;
   function animateMenu(dt){
-    const x = 1200 + Math.sin(t * 0.07) * 900;
+    menuWalk += Math.max(0, dt || 0) * 30;
+    if(menuWalk > 2850) menuWalk = 520;
+    const x = menuWalk;
     camX = x;
     camera.position.set(x + 180, 440 + Math.sin(t*.2)*14, 980);
     camera.lookAt(x + 260, 190, -120);
     if(menuGuy){
-      menuGuy.position.set(x + 40, 0, 20);
-      menuGuy.rotation.y = -Math.PI/2 + Math.sin(t*.2)*.08;
+      menuGuy.position.set(x, 0, 20);
+      menuGuy.rotation.y = Math.PI/2;          // 面向 +x，向前走
       const u = menuGuy.userData;
-      u.armL.rotation.x = Math.sin(t*1.4)*.08;
-      u.armR.rotation.x = -Math.sin(t*1.4)*.08;
-      u.body.position.y = Math.sin(t*1.4)*1.5;
+      const sp = t * 9;
+      u.legL.rotation.x = Math.sin(sp) * .85;
+      u.legR.rotation.x = -Math.sin(sp) * .85;
+      u.armL.rotation.x = -Math.sin(sp) * .95;
+      u.armR.rotation.x = Math.sin(sp) * .95;
+      u.body.position.y = Math.abs(Math.sin(sp)) * 2.6;
+      if(u.blade) u.blade.rotation.x = .2 + Math.sin(sp) * .05;
     }
   }
 
@@ -1068,6 +1120,9 @@ const Renderer3D = (function(){
     renderer.setSize(W3, H3, false);
   }
 
+  function setFreeView(on){
+    freeViewMode = !!on;
+  }
   function setView(v){
     viewMode = (v === 'side' || v === 'high') ? v : 'threeQuarter';
   }
@@ -1117,6 +1172,12 @@ const Renderer3D = (function(){
     out.hurt = (typeof G !== 'undefined' && G) ? G.hurtT : null;
     return out;
   }
+  function debugMenu(){
+    if(!menuGuy) return null;
+    return { walk:+menuWalk.toFixed(1), x:+menuGuy.position.x.toFixed(1), rot:+menuGuy.rotation.y.toFixed(2),
+      legL:+menuGuy.userData.legL.rotation.x.toFixed(2), legR:+menuGuy.userData.legR.rotation.x.toFixed(2),
+      camX:+camera.position.x.toFixed(1), visible:menuRoot.visible };
+  }
   function debugTeams(){
     const out = { enemies:[], helpers:[], player:null };
     groups.enemies.forEach(function(g){
@@ -1143,8 +1204,8 @@ const Renderer3D = (function(){
   }
 
   return {
-    init, setMode, setView, sync, render, resize, setQuality, screenToWorld,
-    shake, debugMetrics, debugModels, debugFX, debugTeams,
+    init, setMode, setView, setFreeView, sync, render, resize, setQuality, screenToWorld,
+    shake, debugMetrics, debugModels, debugFX, debugTeams, debugMenu,
     get ready(){ return !!renderer; }
   };
 })();

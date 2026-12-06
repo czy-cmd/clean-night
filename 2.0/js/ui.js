@@ -38,13 +38,14 @@ function boot(){
 function homeScreen(){
   state = 'home';
   paused = true;
+  if(typeof setFreeView === 'function') setFreeView(false);
   setHud(false);
   setTouch(false);
   showScreen('home');
   if(window.Renderer3D && Renderer3D.setMode) Renderer3D.setMode('menu');
   if(window.QTE && QTE.isActive()) QTE.cancel('home');
   const v = $('#hmVersion');
-  if(v) v.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v2.0 - r.c. 2';
+  if(v) v.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v2.0 - r.c. 3';
 }
 function openModeSelect(){
   state = 'mode';
@@ -266,6 +267,20 @@ function openSettings(){
   showScreen('settings');
   renderSettings();
 }
+function setFreeView(on){
+  freeView = !!on;
+  if(window.Renderer3D && Renderer3D.setFreeView) Renderer3D.setFreeView(freeView);
+  const chip = $('#freeViewChip');
+  if(chip) chip.classList.toggle('hidden', !freeView);
+}
+function toggleFreeView(){
+  if(pmode !== 'desktop' || state !== 'game' || paused || !G || G.over) return;
+  if(window.QTE && QTE.isActive()) return;
+  setFreeView(!freeView);
+  gameNotice(freeView ? '自由视角 · 攻击已锁定' : '自由视角关闭 · 攻击恢复', freeView ? '#e8c85a' : '#9fd0b8');
+  SFX.pick();
+}
+
 function cycleView(){
   const order = ['side','threeQuarter','high'];
   const names = { side:'侧视', threeQuarter:'斜视', high:'俯视' };
@@ -701,6 +716,7 @@ function showResult(win){
   if(state === 'result' || !G) return;
   state = 'result';
   paused = true;
+  if(typeof setFreeView === 'function') setFreeView(false);
   G.over = true;
   setHud(false);
   setTouch(false);
@@ -859,6 +875,10 @@ function updateHud(){
   if(th && th.textContent !== threat) th.textContent = threat;
 
   const hpPct = clamp(G.hp/G.maxHp, 0, 1);
+  const hf = $('#hitflash');
+  if(hf) hf.style.background = G.flash > 0 ? ('rgba(255,242,214,' + clamp(G.flash * 2.0, 0, .22) + ')') : 'rgba(255,242,214,0)';
+  const lh = $('#lowhp');
+  if(lh) lh.classList.toggle('on', G.hp / G.maxHp < .35);
   const hp = $('#hudHp'); if(hp) hp.style.width = (hpPct*100).toFixed(1) + '%';
   const hpt = $('#hudHpTxt'); if(hpt) hpt.textContent = Math.ceil(G.hp) + ' / ' + Math.round(G.maxHp);
   const sil = $('#hudSilver'); if(sil) sil.textContent = '银元 ' + Math.floor(G.silver);

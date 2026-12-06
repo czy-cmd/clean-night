@@ -177,7 +177,7 @@ const QTE = (function(){
     }
     const perfect = (cur.timeLeft / cur.total) >= .55;
     gameNotice(perfect ? '完美结印' : '成印', perfect ? '#ffe9a3' : '#e8b46a');
-    burst(G.x, G.y - 30, perfect ? '#ffe9a3' : '#e8b46a', 26, 260, 4, { ring: 150 });
+    burst(G.x, G.y - 30, perfect ? '#ffe9a3' : '#e8b46a', 42, 300, 4.4, { ring: 190 });
     if(perfect) SFX.perfect(); else SFX.qteGood();
     cleanup();
     try{ castSkill(cur.slot, power); }catch(e){ console.error('[QTE cast]', e); }
@@ -192,7 +192,7 @@ const QTE = (function(){
     }
     if(G){ G.qte = null; }
     gameNotice('散印', '#e08b82');
-    if(G) burst(G.x, G.y - 30, '#c04a3a', 18, 220, 3, { ring: 100 });
+    if(G) burst(G.x, G.y - 30, '#c04a3a', 28, 250, 3.2, { ring: 130 });
     SFX.qteFail();
     cleanup();
   }

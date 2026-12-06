@@ -6,7 +6,7 @@
 "use strict";
 
 /* 版本：每次更新只改 RC_NO 一个数字 */
-const RC_NO = 2;
+const RC_NO = 3;
 const RC_VERSION = 'r.c. ' + RC_NO;
 const GAME_VERSION = 'v2.0 - ' + RC_VERSION;
 

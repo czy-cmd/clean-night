@@ -32,7 +32,8 @@ function burst(x, y, color, n, spd, size, opt){
     G.parts.push({ kind:'ring', x:x, y:y, vx:0, vy:0, life:0.36, max:0.36, r0:6, grow: opt.ring || 120, color: color });
     G.parts.push({ kind:'ring', x:x, y:y, vx:0, vy:0, life:0.22, max:0.22, r0:2, grow: (opt.ring || 120)*0.55, color: color });
   }
-  if(G.parts.length > (pmode==='mobile'?260:460)) G.parts.splice(0, G.parts.length - 260);
+  const cap = (pmode==='mobile') ? 440 : 800;
+  if(G.parts.length > cap) G.parts.splice(0, G.parts.length - cap);
 }
 function shake(mag, t){
   if(!shakeOn || !G) return;
@@ -73,8 +74,8 @@ function hitPlayer(dmg){
   hitstop(0.06);
   SFX.hurt();
   buzz(14);
-  burst(G.x, G.y - 26, '#c04a3a', 22, 330, 4.4, { ring: 150 });
-  burst(G.x, G.y - 30, '#f0c090', 8, 190, 3.2, { noRing:true, grav:180 });
+  burst(G.x, G.y - 26, '#c04a3a', 34, 360, 4.6, { ring: 170 });
+  burst(G.x, G.y - 30, '#f0c090', 14, 220, 3.4, { noRing:true, grav:180 });
 
   if(G.hp <= 0){
     G.hp = 0;
@@ -118,9 +119,10 @@ function damageEnemy(e, dmg, dirX, crit){
   hitstop(crit ? 0.06 : 0.038);
   G.flash = Math.max(G.flash, crit ? 0.055 : 0.03);
   burst(e.x, e.y - e.h*0.55, crit ? '#ffe2a8' : '#e8c48a',
-        crit ? 36 : 22, crit ? 430 : 330, crit ? 5 : 4, { ring: crit ? 190 : 140 });
-  burst(e.x, e.y - e.h*0.55, '#fff4dc', crit ? 16 : 10, 520, 3.6, { noRing:true, grav:160 });
-  burst(e.x, e.y - e.h*0.55, crit ? '#fff0b8' : '#ffd9a0', crit ? 14 : 9, 240, 2.6, { noRing:true, ring: 70 });
+        crit ? 56 : 36, crit ? 470 : 380, crit ? 5.4 : 4.4, { ring: crit ? 240 : 180 });
+  burst(e.x, e.y - e.h*0.55, '#fff4dc', crit ? 28 : 18, 560, 3.8, { noRing:true, grav:160 });
+  burst(e.x, e.y - e.h*0.55, crit ? '#fff0b8' : '#ffd9a0', crit ? 20 : 14, 270, 2.8, { noRing:true, ring: 90 });
+  if(crit) burst(e.x, e.y - e.h*0.55, '#ffe9a3', 16, 210, 3.2, { noRing:true, ring: 130 });
   if(ST && ST.burn > 0 && e.type !== 'boss'){ e.burn = Math.max(e.burn || 0, 2.2); e.burnDmg = ST.burn * 2; }
   if(crit) addText(e.x, e.y - e.h - 10, '暴击', '#ffe9a3', 13);
   SFX.hit();
@@ -160,7 +162,8 @@ function killEnemy(e){
   G.streak++;
   G.streakT = 2.2;
   const col = e.color || '#b4473c';
-  burst(e.x, e.y - e.h*0.5, col, 16, 280, 4, { ring: 120 });
+  burst(e.x, e.y - e.h*0.5, col, 34, 330, 4.4, { ring: 190 });
+  burst(e.x, e.y - e.h*0.5, '#ffd9a0', 12, 220, 3, { noRing:true, grav:150 });
   if(G.streak >= 5) addText(e.x, e.y - 40, G.streak + ' 连', '#e8b46a', 15);
 
   let silverMul = ST.silver;
@@ -212,6 +215,7 @@ function weaponLevel(){
 }
 function playerAttack(){
   if(!G || state !== 'game' || paused || G.over) return;
+  if(typeof freeView !== 'undefined' && freeView) return;
   if(G.qte || (window.QTE && QTE.isActive())) return;
   const w = WEAPONS[G.weapon];
   if(!w) return;
@@ -258,10 +262,11 @@ function playerAttack(){
     if(G.onGround) G.squash = 0.94;
     shake(hit ? 7.5 : 4.2, 0.13);
     if(hit){
-      burst(px + f*Math.min(range,90), py - 34, '#ffe9b8', 16, 300, 3.4, { ring: Math.min(140, range*1.2), up: 20 });
+      burst(px + f*Math.min(range,90), py - 34, '#ffe9b8', 34, 340, 3.6, { ring: Math.min(190, range*1.4), up: 20 });
+      burst(px + f*Math.min(range,70), py - 38, '#fff4dc', 12, 420, 3, { noRing:true, grav:120 });
       G.flash = Math.max(G.flash, 0.05);
     } else {
-      burst(px + f*Math.min(range,70), py - 34, '#c9b78a', 6, 150, 2.2, { noRing:true });
+      burst(px + f*Math.min(range,70), py - 34, '#c9b78a', 14, 190, 2.4, { noRing:true });
     }
     G.swing = { t:0, dur:0.17, dir:f, range:range, big:hit };
     if(hit){ G.flash = Math.max(G.flash, 0.035); SFX.crit(); } else SFX.hit();
@@ -293,7 +298,7 @@ function playerAttack(){
     }
     G.swing = { t:0, dur:0.1, dir:f, range:0, big:false, gun:true };
     shake(2.8, 0.06);
-    burst(px + f*30, py - 37, '#ffe0a0', 7, 220, 2.4, { noRing:true });
+    burst(px + f*30, py - 37, '#ffe0a0', 12, 260, 2.6, { noRing:true });
     SFX.shoot();
   }
 
@@ -340,7 +345,7 @@ function castSkill(i, power){
     G.swing = { t:0, dur:0.34, dir:f, range:range, big:true };
     G.blockT = 0.3;
     shake(8, 0.2);
-    burst(G.x + f*90, G.y - 40, '#ffe2a8', 22, 320, 4, { ring: 180 });
+    burst(G.x + f*90, G.y - 40, '#ffe2a8', 36, 360, 4.4, { ring: 220 });
   }
 
   if(s.id === 'sweep'){
@@ -373,10 +378,10 @@ function castSkill(i, power){
   if(s.id === 'step'){
     const far = (200 + s.lvl*40) * G.facing;
     const tx = clamp(G.x + far, AR.x+20, AR.r-20);
-    burst(G.x, G.y - 24, '#6fd8b8', 14, 220, 2.4);
+    burst(G.x, G.y - 24, '#6fd8b8', 20, 250, 2.6);
     G.x = tx;
     G.iframe = Math.max(G.iframe, 0.55);
-    burst(G.x, G.y - 24, '#6fd8b8', 14, 220, 2.4);
+    burst(G.x, G.y - 24, '#6fd8b8', 20, 250, 2.6);
     SFX.dodge();
   }
 
@@ -384,7 +389,7 @@ function castSkill(i, power){
     G.shieldHp = (40 + s.lvl*25) * power;
     G.shieldT = 6;
     G.iframe = Math.max(G.iframe, 0.25);
-    burst(G.x, G.y - 30, '#8fd8ff', 24, 240, 3.4, { ring: 140 });
+    burst(G.x, G.y - 30, '#8fd8ff', 34, 280, 3.6, { ring: 180 });
     noticeAt(G.x, G.y - 70, '铁伞', '#8fd8ff', 16);
     SFX.shield();
   }
@@ -404,7 +409,7 @@ function castSkill(i, power){
       const bx = G.x + f * rand(20, range);
       G.parts.push({ kind:'ring', x:bx, y:GROUND-4, vx:0, vy:0, life:rand(0.3,0.8), max:0.8, r0:3, grow:rand(30,70), color:'#ff8a4a' });
     }
-    burst(G.x + f*range*0.6, G.y - 20, '#ff8a4a', 30, 260, 4.4, { ring: range, up: 30 });
+    burst(G.x + f*range*0.6, G.y - 20, '#ff8a4a', 48, 310, 4.8, { ring: range*1.2, up: 30 });
     noticeAt(G.x + f*80, G.y - 70, '火油', '#ff9a5a', 16);
     SFX.fire();
   }
@@ -601,7 +606,7 @@ function updatePlayer(dt){
       G.iframe = Math.max(G.iframe, 0.24);
       SFX.dodge();
       buzz(8);
-      burst(G.x, G.y - 24, '#9fd8ff', 10, 170, 2);
+      burst(G.x, G.y - 24, '#9fd8ff', 16, 200, 2.2);
       if(G.tut) G.tut.dodged = true;
     }
   }
@@ -708,7 +713,7 @@ function updateEnemies(dt){
         const i = G.enemies.indexOf(e); if(i >= 0) G.enemies.splice(i, 1);
         const r = 120;
         if(Math.abs(G.x - e.x) < r) hitPlayer(e.dmg);
-        burst(e.x, e.y - 24, '#ff7a4a', 40, 360, 5.4, { ring: r });
+        burst(e.x, e.y - 24, '#ff7a4a', 60, 400, 5.8, { ring: r*1.15 });
         shake(7, 0.24);
         dropChest(e.x, e.y);
         G.kills++;
@@ -740,7 +745,7 @@ function updateEnemies(dt){
         ebulletsPush(e.x, e.y - 20, { x:1, y:0 }, 340, e.dmg*0.7, '#c9a15a', 9);
         ebulletsPush(e.x, e.y - 20, { x:-1, y:0 }, 340, e.dmg*0.7, '#c9a15a', 9);
         shake(8, 0.3);
-        burst(e.x, e.y - 6, '#c9a15a', 26, 280, 4, { ring: 100 });
+        burst(e.x, e.y - 6, '#c9a15a', 38, 320, 4.4, { ring: 140 });
         G.slashEnemy = { x:e.x, y:e.y - e.h*0.5, dir:e.facing, life:0.2, max:0.2 };
       }
     }

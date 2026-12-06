@@ -22,7 +22,7 @@
     <div class="lgmain">码头<span class="lgdot">·</span>清夜</div>
     <div class="lgseal">清</div>
   </div>
-  <div class="sub">v2.0 - r.c. 2</div>
+  <div class="sub">v2.0 - r.c. 3</div>
   <div class="barwrap"><div id="bootBar"></div></div>
   <div class="tip">清夜开堂，天亮收尸</div>
 </div>
@@ -43,7 +43,7 @@
       <button class="hbtn" id="hmSet">设　置</button>
       <button class="hbtn" id="hmAbout">关　于</button>
     </div>
-    <div class="hver" id="hmVersion">v2.0 - r.c. 2</div>
+    <div class="hver" id="hmVersion">v2.0 - r.c. 3</div>
   </div>
 </div>
 
@@ -218,13 +218,13 @@
     <div class="psub">清夜开堂，天亮收尸</div>
     <div class="thin"></div>
     <div class="abouttxt">
-      版本：v2.0 - r.c. 2<br>
+      版本：v2.0 - r.c. 3<br>
       类型：横版侧视 3D 动作 Roguelite<br>
       每局 7–12 夜（剧情 5 夜），最后一夜不告诉你<br><br>
       <span class="hl">电脑端</span>：A D 跑 / <b>空格</b>跳跃 / 鼠标左键或 <b>J</b> 挥刀 / <b>Shift</b> 冲刺闪避 / <b>I O P</b> 技能（Q W R 兼容） / E 用物品 / 1–6 或滚轮切武器 / <b>K</b> 黑市 / F 开箱 / <b>M</b> 一键开箱 / L 下一夜 / ESC 暂停<br><br>
       <span class="hl">技能结印</span>：桌面按技能键后出现 4~12 个箭头，在 4~8 秒内按箭头上的 W / A / S / D 依次输入才会释放；错键扣时间，超时散印。移动端直接释放。<br><br>
       <span class="hl">移动端</span>：左摇杆移动 / 右下实体攻击键（按住连击） / 跳跃·闪避·技能 / 点物品格直接用 / 靠近箱子点开箱<br><br>
-      镜头只跟人，不跟鼠标；V 键或右上「视」按钮可切换视角。3D 场景、纸灯、雨、水面与 BOSS 都为程序化生成，不加载外部美术资源。<br><br>
+      普通视角只跟人，不跟鼠标；V 键或右上「视」按钮切换侧/斜/俯视角；H 键进入自由视角（相机跟随鼠标，普通攻击锁定），再按 H 恢复。3D 场景、纸灯、雨、水面与 BOSS 都为程序化生成，不加载外部美术资源。<br><br>
       刀可以劈开子弹，把对面的枪火弹回去。宝箱有三种：普通、古老（花银元）、禁忌（扣血，东西更好）。
     </div>
     <div class="thin"></div>
@@ -301,6 +301,7 @@
     <div class="hud-tr">
       <div class="silver" id="hudSilver">银元 0</div>
       <div class="helperchip" id="hudHelpers">帮手 0</div>
+      <div id="freeViewChip" class="hidden">自由视角 · 攻击锁定</div>
       <div id="viewBtn">视</div>
       <div id="pauseBtn">Ⅱ</div>
     </div>
