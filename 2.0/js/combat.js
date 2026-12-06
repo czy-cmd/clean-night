@@ -83,7 +83,7 @@ function hitPlayer(dmg){
       G.usedRevive = true;
       G.hp = Math.round(G.maxHp * 0.5);
       G.iframe = 1.8;
-      addText(G.x, G.y - 60, '还魂', '#6fd8b8', 20);
+      noticeAt(G.x, G.y - 60, '还魂', '#6fd8b8', 20);
       burst(G.x, G.y - 24, '#7fb8a8', 30, 330, 4.6, { ring: 170 });
       SFX.win();
     } else {
@@ -202,9 +202,7 @@ function dropChest(x, y, type){
   }
   G.chests.push({ x: cx, y: GROUND, r: 22, type: t, t:0 });
   const def = CHEST_TYPES[t] || CHEST_TYPES.normal;
-  addText(cx, GROUND - 64, def.name,
-    t === 'cursed' ? '#b184ff' : (t === 'ancient' ? '#7fc8aa' : '#e8b46a'), 15);
-  burst(cx, GROUND - 20, '#e8b46a', 5, 90, 1.6, { noRing:true });
+  burst(cx, GROUND - 20, t === 'cursed' ? '#b184ff' : (t === 'ancient' ? '#7fc8aa' : '#e8b46a'), 6, 90, 1.8, { noRing:true });
   if(typeof updateHud === 'function') updateHud();
 }
 
@@ -369,7 +367,7 @@ function castSkill(i, power){
       h.temp = true;
       G.allies.push(h);
     }
-    addText(G.x, G.y - 70, '上！', '#6fd8b8', 16);
+    noticeAt(G.x, G.y - 70, '上！', '#6fd8b8', 16);
   }
 
   if(s.id === 'step'){
@@ -387,7 +385,7 @@ function castSkill(i, power){
     G.shieldT = 6;
     G.iframe = Math.max(G.iframe, 0.25);
     burst(G.x, G.y - 30, '#8fd8ff', 24, 240, 3.4, { ring: 140 });
-    addText(G.x, G.y - 70, '铁伞', '#8fd8ff', 16);
+    noticeAt(G.x, G.y - 70, '铁伞', '#8fd8ff', 16);
     SFX.shield();
   }
 
@@ -407,7 +405,7 @@ function castSkill(i, power){
       G.parts.push({ kind:'ring', x:bx, y:GROUND-4, vx:0, vy:0, life:rand(0.3,0.8), max:0.8, r0:3, grow:rand(30,70), color:'#ff8a4a' });
     }
     burst(G.x + f*range*0.6, G.y - 20, '#ff8a4a', 30, 260, 4.4, { ring: range, up: 30 });
-    addText(G.x + f*80, G.y - 70, '火油', '#ff9a5a', 16);
+    noticeAt(G.x + f*80, G.y - 70, '火油', '#ff9a5a', 16);
     SFX.fire();
   }
 }
@@ -467,14 +465,23 @@ function nearestEnemy(maxD){
 }
 
 function updatePlayer(dt){
+  const qteOn = !!(window.QTE && QTE.isActive());
   let mx = 0;
-  if(pmode === 'mobile' && joy.active){
-    mx = joy.nx;
-  } else {
-    if(keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
-    if(keys['KeyD'] || keys['ArrowRight']) mx += 1;
+  if(!qteOn){
+    if(pmode === 'mobile' && joy.active){
+      mx = joy.nx;
+    } else {
+      if(keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if(keys['KeyD'] || keys['ArrowRight']) mx += 1;
+    }
   }
   mx = clamp(mx, -1, 1);
+  if(qteOn){
+    mx = 0;
+    edge.jump = false; edge.dodge = false;
+    edge.sk1 = false; edge.sk2 = false; edge.sk3 = false;
+    edge.e = false; G.jumpBuf = 0;
+  }
   const modMove = (G.nightMod && G.nightMod.id === 'tide') ? 0.9 : 1;
   if(mx !== 0) G.facing = mx > 0 ? 1 : -1;
 
@@ -571,9 +578,13 @@ function updatePlayer(dt){
     if(mx === 0 && Math.abs(dx) > 12) G.facing = dx > 0 ? 1 : -1;
   }
 
+  // 教程第二步：自动面向木桩，避免鼠标方向导致打不到
+  if(G.tut && G.tut.step === 1 && G.dummy && G.dummy.hp > 0 && Math.abs(G.dummy.x - G.x) < 150){
+    G.facing = G.dummy.x > G.x ? 1 : -1;
+  }
+
   // 攻击（结印期间禁用普通攻击）
   if(G.atkCd > 0) G.atkCd -= dt;
-  const qteOn = window.QTE && QTE.isActive();
   if(attackHeld && G.atkCd <= 0 && !qteOn && !G.qte){
     playerAttack();
   }
@@ -807,7 +818,6 @@ function updateAllies(dt){
         if(G.hp < G.maxHp){
           G.hp = Math.min(G.maxHp, G.hp + (a.heal || 4) * ST.allyDmg * 2);
           burst(G.x, G.y - 30, '#9fd0b8', 6, 100, 2, { noRing:true });
-          addText(G.x, G.y - 72, '+', '#9fd0b8', 13);
         }
       }
       a.x += ((G.x - a.x) * Math.min(1, dt*1.6));
@@ -1025,7 +1035,7 @@ function addItem(id, n){
     }
   }
   if(typeof renderItems === 'function') renderItems();
-  if(left < n) addText(G.x, G.y - 74, ITEMS[id].name + ' +' + (n-left), '#e8b46a', 14);
+  if(left < n) noticeAt(G.x, G.y - 74, ITEMS[id].name + ' +' + (n-left), '#e8b46a', 14);
   return left;
 }
 function useItem(){
@@ -1033,7 +1043,7 @@ function useItem(){
   let i = G.itemSel;
   if(!G.items[i]){
     i = G.items.findIndex(function(x){ return !!x; });
-    if(i < 0){ addText(G.x, G.y - 70, '物品栏是空的', '#8b9791', 14); return; }
+    if(i < 0){ noticeAt(G.x, G.y - 70, '物品栏是空的', '#8b9791', 14); return; }
     G.itemSel = i;
   }
   useItemAt(i);
@@ -1073,7 +1083,7 @@ function useItemAt(i){
   } else if(it.id === 'med'){
     G.hp = Math.min(G.maxHp, G.hp + 30 * power);
     burst(G.x, G.y - 30, '#9fd0b8', 18, 220, 3.4, { ring: 90 });
-    addText(G.x, G.y - 64, '+' + Math.round(30*power) + ' HP', '#9fd0b8', 16);
+    noticeAt(G.x, G.y - 64, '+' + Math.round(30*power) + ' HP', '#9fd0b8', 16);
     SFX.pick();
   } else if(it.id === 'cards'){
     const c = pick(CARDS);
@@ -1105,7 +1115,7 @@ function useItemAt(i){
     G.iframe = Math.max(G.iframe, 0.7);
     burst(G.x, G.y - 26, '#a9b0b9', 30, 180, 5, { ring: 220 });
     SFX.smoke();
-    addText(G.x, G.y - 70, '烟雾', '#cfd6de', 15);
+    noticeAt(G.x, G.y - 70, '烟雾', '#cfd6de', 15);
   }
 
   it.n--;

@@ -13,6 +13,8 @@ const QTE = (function(){
   }
   const DIRS = ['up','down','left','right'];
   const GLYPH = { up:'▲', down:'▼', left:'◀', right:'▶' };
+  const DIR_KEY = { up:'W', down:'S', left:'A', right:'D' };
+  const KEY_DIR = { KeyW:'up', KeyS:'down', KeyA:'left', KeyD:'right' };
   let st = null;
   let escBound = false;
 
@@ -24,7 +26,7 @@ const QTE = (function(){
       box.id = 'qte';
       box.innerHTML = '<div class="qtebox"><div class="qtehead"><span id="qteTitle">结印</span><span id="qteTimer">4.0s</span></div>'
         + '<div class="qtebar"><i id="qteBar"></i></div><div class="qtetrack" id="qteTrack"></div>'
-        + '<div class="qtehint" id="qteHint">按 1 → N 点击箭头 · 点错扣时 · 超时散印</div></div>';
+        + '<div class="qtehint" id="qteHint">按 W A S D 依次输入 · 错键扣 0.55s · 超时散印</div></div>';
       document.body.appendChild(box);
     }
     ['qteTitle','qteTimer','qteBar','qteTrack','qteHint'].forEach(function(id){
@@ -76,7 +78,7 @@ const QTE = (function(){
     const title = el('qteTitle');
     if(title) title.textContent = def.name + ' · 结印';
     const hint = el('qteHint');
-    if(hint) hint.textContent = n + ' 式 · 按 1 → ' + n + ' 点击箭头 · 点错扣 0.55s · 超时散印';
+    if(hint) hint.textContent = n + ' 式 · 按 W A S D 依次输入 · 错键扣 0.55s · 超时散印';
     renderArrows();
     updateTimerUi();
     show();
@@ -92,17 +94,13 @@ const QTE = (function(){
     track.innerHTML = '';
     track.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:min(92vw,720px);margin:16px auto 4px;';
     st.arrows.forEach(function(a, i){
-      const b = document.createElement('button');
+      const b = document.createElement('div');
       b.className = 'qte-arrow' + (i === 0 ? ' cur' : '') + (i < st.index ? ' done' : '');
       b.dataset.i = i; b.dataset.dir = a.dir;
-      b.innerHTML = '<span class="d">' + GLYPH[a.dir] + '</span><span class="n">' + (i+1) + '</span>';
-      b.style.cssText = 'width:54px;height:54px;border:1px solid rgba(232,200,90,.55);background:rgba(14,20,26,.92);color:#e8c85a;'
-        + 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;font-family:inherit;'
-        + 'transition:transform .08s,border-color .1s,background .1s;border-radius:6px;';
-      b.addEventListener('pointerdown', function(ev){
-        ev.preventDefault(); ev.stopPropagation();
-        clickArrow(i);
-      });
+      b.innerHTML = '<span class="d">' + GLYPH[a.dir] + '</span><span class="k">' + DIR_KEY[a.dir] + '</span><span class="n">' + (i+1) + '</span>';
+      b.style.cssText = 'width:58px;height:58px;border:1px solid rgba(232,200,90,.55);background:rgba(14,20,26,.92);color:#e8c85a;'
+        + 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-family:inherit;'
+        + 'transition:transform .08s,border-color .1s,background .1s;border-radius:6px;pointer-events:none;';
       track.appendChild(b);
     });
     updateActive();
@@ -135,24 +133,25 @@ const QTE = (function(){
     if(box && !box.querySelector('.qtebox')){}
   }
 
-  function clickArrow(i){
-    if(!st || paused) return false;
-    if(i == null || i < 0 || i >= st.arrows.length) return false;
+  function wrongPenalty(){
+    if(!st) return false;
     const c = cfg();
-    if(i !== st.index){
-      st.timeLeft = Math.max(0, st.timeLeft - c.wrongPenalty);
-      if(G && G.qte) G.qte.timeLeft = st.timeLeft;
-      SFX.qteFail();
-      buzz(18);
-      shake(4, .12);
-      const box = el('qte');
-      if(box){ box.style.boxShadow = 'inset 0 0 120px rgba(180,40,30,.45)'; setTimeout(function(){ if(box) box.style.boxShadow = 'none'; }, 220); }
-      const cur = el('qteTrack') && el('qteTrack').children[st.index];
-      if(cur){ cur.style.transform = 'scale(.92)'; setTimeout(function(){ if(cur) cur.style.transform = 'scale(1.06)'; }, 110); }
-      updateTimerUi();
-      if(st.timeLeft <= 0) fail('timeout');
-      return false;
-    }
+    st.timeLeft = Math.max(0, st.timeLeft - c.wrongPenalty);
+    if(G && G.qte) G.qte.timeLeft = st.timeLeft;
+    SFX.qteFail();
+    buzz(18);
+    shake(4, .12);
+    const box = el('qte');
+    if(box){ box.style.boxShadow = 'inset 0 0 120px rgba(180,40,30,.45)'; setTimeout(function(){ if(box) box.style.boxShadow = 'none'; }, 220); }
+    const cur = el('qteTrack') && el('qteTrack').children[st.index];
+    if(cur){ cur.style.transform = 'scale(.92)'; setTimeout(function(){ if(cur) cur.style.transform = 'scale(1.06)'; }, 110); }
+    updateTimerUi();
+    if(st.timeLeft <= 0) fail('timeout');
+    return false;
+  }
+  function pressDir(dir){
+    if(!st || paused || !dir) return false;
+    if(dir !== st.arrows[st.index].dir) return wrongPenalty();
     st.index++;
     if(G && G.qte) G.qte.index = st.index;
     SFX.qteTick();
@@ -161,7 +160,12 @@ const QTE = (function(){
     if(st.index >= st.arrows.length){ success(); return true; }
     return true;
   }
-
+  function clickArrow(i){
+    if(!st || paused) return false;
+    if(i == null || i < 0 || i >= st.arrows.length) return false;
+    if(i !== st.index) return wrongPenalty();
+    return pressDir(st.arrows[i].dir);
+  }
   function success(){
     if(!st) return;
     const c = cfg();
@@ -172,7 +176,7 @@ const QTE = (function(){
       if(G.skills[cur.slot] === cur.skill){ cur.skill.failCd = 0; }
     }
     const perfect = (cur.timeLeft / cur.total) >= .55;
-    addText(G.x, G.y - 84, perfect ? '完美结印' : '成印', perfect ? '#ffe9a3' : '#e8b46a', perfect ? 20 : 17);
+    gameNotice(perfect ? '完美结印' : '成印', perfect ? '#ffe9a3' : '#e8b46a');
     burst(G.x, G.y - 30, perfect ? '#ffe9a3' : '#e8b46a', 26, 260, 4, { ring: 150 });
     if(perfect) SFX.perfect(); else SFX.qteGood();
     cleanup();
@@ -187,7 +191,7 @@ const QTE = (function(){
       cur.skill.failCd = c.failCd;
     }
     if(G){ G.qte = null; }
-    addText(G ? G.x : 0, G ? G.y - 80 : 0, '散印', '#e08b82', 17);
+    gameNotice('散印', '#e08b82');
     if(G) burst(G.x, G.y - 30, '#c04a3a', 18, 220, 3, { ring: 100 });
     SFX.qteFail();
     cleanup();
@@ -241,20 +245,29 @@ const QTE = (function(){
   function bindEsc(){
     if(escBound) return;
     escBound = true;
-    document.addEventListener('keydown', escCapture, true);
+    document.addEventListener('keydown', keyCapture, true);
   }
   function escUnbind(){
     if(!escBound) return;
     escBound = false;
-    document.removeEventListener('keydown', escCapture, true);
+    document.removeEventListener('keydown', keyCapture, true);
   }
-  function escCapture(e){
+  function keyCapture(e){
     if(!st) return;
     if(e.code === 'Escape'){
       if(paused) return;
       e.preventDefault(); e.stopPropagation();
       if(typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
       cancel('escape');
+      return;
+    }
+    const dir = KEY_DIR[e.code];
+    if(dir){
+      if(paused) return;
+      e.preventDefault(); e.stopPropagation();
+      if(typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+      if(e.repeat) return;
+      pressDir(dir);
     }
   }
 
@@ -264,7 +277,7 @@ const QTE = (function(){
   }
 
   return {
-    start, update, clickArrow, cancel,
+    start, update, clickArrow, press: pressDir, cancel,
     isActive: function(){ return !!st; },
     debugStart, debugClick: clickArrow,
     _cfg: cfg

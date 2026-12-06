@@ -27,6 +27,8 @@ const Renderer3D = (function(){
   const parts = [];
   const marks = [];
   let qteRing = null;
+  let tutRoot = null, tutRing = null, tutBeam = null, tutArrow = null, tutTargetLabel = null;
+  let tutDummy = null, tutDummyLabel = null, tutChest = null;
   let viewMode = 'threeQuarter';
   const slashArcs = [];
   let muzzle = null;
@@ -99,6 +101,11 @@ const Renderer3D = (function(){
   }
   function box(w,h,d,color,emissive,opts){
     return new THREE.Mesh(new THREE.BoxGeometry(w,h,d), lam(color, emissive, opts));
+  }
+  function boxBasic(w,h,d,color,opts){
+    const m = new THREE.MeshBasicMaterial({ color: color, toneMapped: false });
+    if(opts && opts.transparent){ m.transparent = true; m.opacity = opts.opacity == null ? 1 : opts.opacity; }
+    return new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m);
   }
   function cyl(rt,rb,h,seg,color,emissive){
     return new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||8), lam(color,emissive));
@@ -312,6 +319,49 @@ const Renderer3D = (function(){
     const mgLight = new THREE.PointLight(0xffb45e, 2.2, 800, 2);
     mgLight.position.set(60, 160, 160); menuRoot.add(mgLight);
 
+
+    // 新手教程三件套（初始隐藏，由 syncTutorial 控制）
+    tutRoot = new THREE.Group();
+    entityRoot.add(tutRoot);
+    tutRoot.visible = false;
+
+    tutRing = new THREE.Mesh(new THREE.TorusGeometry(42, 3, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: .8,
+        depthWrite: false, blending: THREE.AdditiveBlending }));
+    tutRing.rotation.x = -Math.PI/2; tutRoot.add(tutRing);
+
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: .07,
+      side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    tutBeam = new THREE.Mesh(new THREE.CylinderGeometry(34, 42, 150, 12, 1, true), beamMat);
+    tutBeam.position.y = 75; tutRoot.add(tutBeam);
+
+    tutArrow = new THREE.Mesh(new THREE.ConeGeometry(11, 22, 4),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a3, transparent: true, opacity: .95 }));
+    tutArrow.rotation.z = Math.PI; tutArrow.position.y = 102; tutRoot.add(tutArrow);
+
+    tutTargetLabel = makeLabelSprite('走到这里', '#ffe9a3', 13);
+    tutTargetLabel.position.y = 128; tutRoot.add(tutTargetLabel);
+
+    // 木桩
+    tutDummy = new THREE.Group();
+    const dBase = cyl(18, 22, 12, 10, 0x3a2a1b); dBase.position.y = 6; tutDummy.add(dBase);
+    const dPost = box(12, 50, 12, 0x6a4a2a); dPost.position.y = 36; tutDummy.add(dPost);
+    const dArm = box(54, 8, 8, 0x5a3a20); dArm.position.y = 56; tutDummy.add(dArm);
+    const dBody = box(30, 30, 12, 0xb8945a, 0x241808); dBody.position.y = 48; tutDummy.add(dBody);
+    const dTarget = new THREE.Mesh(new THREE.RingGeometry(4, 10, 18),
+      new THREE.MeshBasicMaterial({ color: 0xc04a3a, side: THREE.DoubleSide }));
+    dTarget.position.set(0, 50, 7); tutDummy.add(dTarget);
+    const dRing = new THREE.Mesh(new THREE.TorusGeometry(30, 2, 6, 22),
+      new THREE.MeshBasicMaterial({ color: 0xd8b45a, transparent: true, opacity: .5,
+        depthWrite: false, blending: THREE.AdditiveBlending }));
+    dRing.rotation.x = -Math.PI/2; dRing.position.y = 1.4; tutDummy.add(dRing);
+    tutDummyLabel = makeLabelSprite('木桩', '#e8d8b0', 12); tutDummyLabel.position.y = 86; tutDummy.add(tutDummyLabel);
+    tutDummy.visible = false; tutRoot.add(tutDummy);
+
+    // 教程宝箱
+    tutChest = makeChestModel({ type:'normal' }, { type:'tutorial', label:'开箱', labelColor:'#ffe9a3', glow:0xffcf5a, labelY:66 });
+    tutChest.visible = false; tutRoot.add(tutChest);
+
     // 结印环
     qteRing = new THREE.Mesh(new THREE.TorusGeometry(52, 2.2, 6, 40), new THREE.MeshBasicMaterial({ color:0xffcf5a, transparent:true, opacity:.8 }));
     qteRing.rotation.x = -Math.PI/2; qteRing.visible = false; root.add(qteRing);
@@ -417,10 +467,93 @@ const Renderer3D = (function(){
     } else {
       const bigBlade = box(8, 52, 2, 0xe8e2d0); bigBlade.position.set(16, 44, 6); bigBlade.rotation.x = .2; B.add(bigBlade);
     }
+    addTeamMarker(g, 'enemy', 0xff4a3a, (b.h || 96) + 48, 48);
     return g;
   }
 
   /* ---------------- 场景同步 ---------------- */
+
+  /* ---------------- 头顶短标签 / 队伍标记 / 宝箱模型 ---------------- */
+  function makeLabelSprite(txt, color, size){
+    const sc = size || 12;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: textTexture(txt, color, sc), transparent: true, depthWrite: false, depthTest: false, toneMapped: false
+    }));
+    sp.scale.set(sc * 7.2, sc * 2.1, 1);
+    sp.renderOrder = 6;
+    return sp;
+  }
+  function makeIconSprite(ch, color, size){
+    const sc = size || 16;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: textTexture(ch, color, sc), transparent: true, depthWrite: false, depthTest: false, toneMapped: false
+    }));
+    sp.scale.set(sc * 1.9, sc * 1.9, 1);
+    sp.renderOrder = 7;
+    return sp;
+  }
+  function addTeamMarker(g, kind, color, iconY, radius){
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 3.2, 6, 26),
+      new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: .82, depthWrite: false, toneMapped: false }));
+    ring.rotation.x = -Math.PI/2; ring.position.y = 2.2;
+    g.add(ring);
+    let icon = null;
+    if(kind === 'enemy'){
+      icon = makeLabelSprite('敌', '#ff3a2a', 15);
+      icon.position.y = iconY || 78;
+      g.add(icon);
+    } else if(kind === 'ally'){
+      icon = makeLabelSprite('友', '#35e099', 15);
+      icon.position.y = iconY || 66;
+      g.add(icon);
+    }
+    g.userData.teamRing = ring;
+    g.userData.teamIcon = icon;
+    g.userData.teamIconY = iconY || 72;
+    g.userData.teamKind = kind;
+    g.userData.teamColor = color;
+    return g;
+  }
+  function chestStyle(type){
+    if(type === 'ancient') return { body:0x082b24, lid:0x0d3a30, band:0x37e6b8, gem:0x2fe0b0, glow:0x2fe0b0, ring:0x37e6b8, label:'古老' };
+    if(type === 'cursed') return { body:0x260a36, lid:0x370f4a, band:0xe05088, gem:0xd06aff, glow:0xb184ff, ring:0xd06aff, label:'禁忌' };
+    return { body:0x3a210c, lid:0x4a2a10, band:0xffb23c, gem:0xffa63c, glow:0xffb45e, ring:0xffb23c, label:'普通' };
+  }
+  function makeChestModel(c, opt){
+    opt = opt || {};
+    const st = chestStyle(c && c.type);
+    const g = new THREE.Group();
+    const base = box(46, 26, 30, st.body); base.position.y = 13;
+    const lid = box(48, 11, 32, st.lid); lid.position.y = 32;
+    const band = boxBasic(50, 5, 33, st.band); band.position.y = 27;
+    const lock = boxBasic(8, 12, 4, st.band); lock.position.set(0, 27, 17);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(9, 0), new THREE.MeshBasicMaterial({ color: st.gem, toneMapped: false }));
+    gem.position.set(0, 46, 0); gem.rotation.y = Math.PI/4;
+    g.add(base, lid, band, lock, gem, shadowMesh(72));
+    if(c && c.type === 'ancient'){
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(10, 14, 4), lam(st.band, 0x0a2018));
+      cap.position.y = 44; cap.rotation.y = Math.PI/4; g.add(cap);
+    } else if(c && c.type === 'cursed'){
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(7, 16, 4), lam(0x8a4ac0, 0x2a0a3a));
+      spike.position.y = 45; g.add(spike);
+      const smoke = glowSprite(0xb184ff, 70, .18); smoke.position.y = 24; g.add(smoke);
+    }
+    const glow = glowSprite(opt.glow || st.glow, opt.type === 'tutorial' ? 160 : 130, opt.type === 'tutorial' ? .34 : .22);
+    glow.position.y = 30; g.add(glow);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(31, 3, 6, 26),
+      new THREE.MeshBasicMaterial({ color: opt.glow || st.ring, transparent: true, opacity: .72,
+        depthWrite: false, toneMapped: false }));
+    ring.rotation.x = -Math.PI/2; ring.position.y = 2.0; g.add(ring);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(14, 26, 120, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: opt.glow || st.glow, transparent: true, opacity: c && c.type === 'normal' ? .05 : .13,
+        side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+    beam.position.y = 60; g.add(beam);
+    const label = makeLabelSprite(opt.label || st.label, opt.labelColor || ('#' + (opt.glow || st.glow).toString(16).padStart(6,'0')), 14);
+    label.position.y = opt.labelY || 68; g.add(label);
+    g.userData = { lid: lid, glow: glow, ring: ring, beam: beam, label: label, gem: gem, style: st, type: (c && c.type) || 'normal' };
+    return g;
+  }
+
   function setEntity(g, x, y, z){
     g.position.set(x, GROUND - y, z);
   }
@@ -453,6 +586,11 @@ const Renderer3D = (function(){
       if(m.material.emissive) m.material.emissive.setHex(flash ? 0x665544 : (hurt ? 0x330000 : 0x000000));
     });
     if(u.eye && u.eye.material && u.eye.material.emissive) u.eye.material.emissive.setHex(0xff8a3a);
+    if(u.teamRing){
+      u.teamRing.material.opacity = .62 + (Math.sin(t * 3.2 + e.x * .01) * .5 + .5) * .24;
+      u.teamRing.scale.setScalar(1 + Math.sin(t * 3.2 + e.x * .01) * .08);
+    }
+    if(u.teamIcon) u.teamIcon.position.y = u.teamIconY + Math.sin(t * 2.4 + e.x * .02) * 2;
     // 精英光环
     if(e.elite && !u.aura){
       u.aura = glowSprite(0xe0503c, 120, .25); u.aura.position.y = 20; g.add(u.aura);
@@ -470,6 +608,8 @@ const Renderer3D = (function(){
     const sp = (e.animT || 0) * 16;
     u.legL.rotation.x = Math.sin(sp) * .5; u.legR.rotation.x = -Math.sin(sp) * .5;
     u.body.position.y = Math.abs(Math.sin(sp)) * 1.4;
+    if(u.teamRing){ u.teamRing.material.opacity = .62 + (Math.sin(t * 3.5 + e.x*.01)*.5+.5)*.24; u.teamRing.scale.setScalar(1 + Math.sin(t*3.5)*.07); }
+    if(u.teamIcon) u.teamIcon.position.y = u.teamIconY + Math.sin(t*2.2)*2;
     if(e.dead) g.visible = false;
   }
 
@@ -550,7 +690,10 @@ const Renderer3D = (function(){
     updateLights(G);
 
     // 玩家
-    if(!playerMesh) playerMesh = makeHuman({ coat:0x10181b, trim:0xc9a227, skin:0xb98a63, hat:0x1a2226, blade:0xdce6ee });
+    if(!playerMesh){
+      playerMesh = makeHuman({ coat:0x10181b, trim:0xc9a227, skin:0xb98a63, hat:0x1a2226, blade:0xdce6ee });
+      addTeamMarker(playerMesh, 'player', 0xffcf5a, 0, 26);
+    }
     entityRoot.add(playerMesh);
     playerMesh.visible = !G.over || G.hp > 0;
     animateHuman(playerMesh, {
@@ -590,12 +733,14 @@ const Renderer3D = (function(){
       if(on){ qteRing.position.set(G.x, 1.5, 0); qteRing.rotation.z = t * 1.2; qteRing.scale.setScalar(1 + Math.sin(t*6)*.05); }
     }
 
+    syncTutorial(G);
+
     // 敌人
     syncMap(G.enemies || [], groups.enemies,
       function(e){
         let g;
         if(e.type === 'boss'){ g = makeBossModel(e); }
-        else if(e.kind === 'dog'){ g = makeDog(e.color || 0x8f4b6b); }
+        else if(e.kind === 'dog'){ g = makeDog(e.color || 0x8f4b6b); addTeamMarker(g, 'enemy', 0xff4a3a, 58, 26); }
         else {
           g = makeHuman({ coat:e.color || 0xb4473c, trim:0x2a1a1a, skin:0x8a6a52, hat:0x15181a, blade:0xd8c8b0, scale: e.kind === 'brute' ? 1.35 : 1 });
           const B = g.userData.body;
@@ -616,6 +761,7 @@ const Renderer3D = (function(){
             const fistL = box(12, 12, 12, 0x5a3428); fistL.position.set(-15, 26, 6); B.add(fistL);
             const fistR = box(12, 12, 12, 0x5a3428); fistR.position.set(15, 26, 6); B.add(fistR);
           }
+          addTeamMarker(g, 'enemy', 0xff4a3a, (e.h || 54) + 26, 30);
         }
         g.userData.entity = e;
         return g;
@@ -648,6 +794,7 @@ const Renderer3D = (function(){
       function(h){
         const g = makeHuman({ coat: h.role === 'heal' ? 0x2f5a4a : (h.role === 'ranged' ? 0x4a4a2a : 0x2a3f4a),
           trim:0x6fd8b8, skin:0x9a7658, hat:0x162022, blade:0xb8d8d0, scale:0.82 });
+        addTeamMarker(g, 'ally', 0x5ff0b0, 70, 28);
         return g;
       },
       function(g, h){
@@ -655,25 +802,23 @@ const Renderer3D = (function(){
         if(h.dead) g.visible = false;
       });
 
-    // 宝箱
+    // 宝箱（普通/古老/禁忌三型明显区分）
     syncMap(G.chests || [], groups.chests,
-      function(c){
-        const g = new THREE.Group();
-        const wood = c.type === 'cursed' ? 0x2a1630 : (c.type === 'ancient' ? 0x2a2418 : 0x2b1d12);
-        const base = box(44, 26, 30, wood); base.position.y = 13;
-        const lid = box(46, 10, 32, wood); lid.position.y = 31;
-        const band = box(48, 4, 33, c.type === 'cursed' ? 0x8a4ac0 : 0xb8933f); band.position.y = 27;
-        g.add(base, lid, band, shadowMesh(66));
-        const gl = glowSprite(c.type === 'cursed' ? 0xb184ff : (c.type === 'ancient' ? 0x7fc8aa : 0xe8b46a), 120, .18);
-        gl.position.y = 30; g.add(gl);
-        g.userData.lid = lid; g.userData.glow = gl;
-        return g;
-      },
+      function(c){ return makeChestModel(c); },
       function(g, c){
         g.position.set(c.x, 0, -6);
         g.rotation.y = Math.sin((c.t || t) + c.x) * .06;
         g.userData.lid.rotation.x = -0.02;
-        g.userData.glow.material.opacity = .14 + Math.sin(t*2 + c.x)*.05;
+        g.userData.glow.material.opacity = .20 + Math.sin(t*2 + c.x)*.07;
+        if(g.userData.ring){
+          g.userData.ring.rotation.z = t * (c.type === 'cursed' ? 1.4 : .55);
+          g.userData.ring.material.opacity = .34 + (Math.sin(t*2.6 + c.x)*.5+.5)*.22;
+        }
+        if(g.userData.beam){
+          g.userData.beam.material.opacity = (c.type === 'normal' ? .035 : .085) + (Math.sin(t*1.8 + c.x)*.5+.5)*.03;
+        }
+        if(g.userData.gem){ g.userData.gem.rotation.y = t * 1.6; g.userData.gem.position.y = 46 + Math.sin(t*2.2 + c.x)*2; }
+        if(g.userData.label) g.userData.label.position.y = 68 + Math.sin(t*2 + c.x)*2.5;
       });
 
     // 拾取物
@@ -716,6 +861,43 @@ const Renderer3D = (function(){
     }
   }
 
+
+  function syncTutorial(G){
+    if(!tutRoot) return;
+    if(!G || !G.tut){ tutRoot.visible = false; return; }
+    tutRoot.visible = true;
+    const tx = (G.tut.target && G.tut.target.x) || (G.x + 300);
+    const pulse = 1 + Math.sin(t * 4.2) * .07;
+    tutRing.position.set(tx, 1.6, -2);
+    tutRing.scale.setScalar(pulse);
+    tutRing.material.opacity = .55 + Math.sin(t * 4.2) * .18;
+    tutBeam.position.set(tx, 75, -6);
+    tutBeam.material.opacity = .05 + (Math.sin(t * 2.2) * .5 + .5) * .04;
+    tutArrow.position.set(tx, 102 + Math.sin(t * 3) * 6, -4);
+    tutArrow.rotation.y = t * 1.1;
+    tutTargetLabel.position.set(tx, 130 + Math.sin(t * 2) * 3, -4);
+    if(G.dummy && G.dummy.hp > 0){
+      tutDummy.visible = true;
+      tutDummy.position.set(G.dummy.x, 0, -8);
+      const l = tutDummyLabel;
+      if(l) l.position.y = 86 + Math.sin(t * 2 + 1) * 2;
+    } else {
+      tutDummy.visible = false;
+    }
+    if(G.tutChest){
+      tutChest.visible = true;
+      tutChest.position.set(G.tutChest.x, 0, -8);
+      const ready = !!G.tut.ready;
+      tutChest.userData.glow.material.opacity = ready ? .50 : .28;
+      tutChest.userData.glow.scale.setScalar(ready ? 190 : 150);
+      tutChest.userData.ring.material.opacity = ready ? .7 : .38;
+      tutChest.userData.ring.rotation.z = t * .7;
+      tutChest.userData.label.position.y = 66 + Math.sin(t * 2.4) * 3;
+    } else {
+      tutChest.visible = false;
+    }
+  }
+
   function syncParts(G){
     const src = G.parts || [];
     const max = (quality === 'low') ? 90 : (isMobile() ? 150 : 260);
@@ -737,6 +919,7 @@ const Renderer3D = (function(){
   }
 
   function textTexture(txt, color, size){
+    if(!env.textCache) env.textCache = new Map();
     const key = txt + '|' + color + '|' + size;
     if(env.textCache.has(key)) return env.textCache.get(key);
     const c = document.createElement('canvas'); c.width = 256; c.height = 64;
@@ -934,6 +1117,19 @@ const Renderer3D = (function(){
     out.hurt = (typeof G !== 'undefined' && G) ? G.hurtT : null;
     return out;
   }
+  function debugTeams(){
+    const out = { enemies:[], helpers:[], player:null };
+    groups.enemies.forEach(function(g){
+      const u=g.userData||{}; if(!u.teamRing) return;
+      out.enemies.push({kind:u.teamKind, ring:'#'+(u.teamRing.material.color.getHexString()), iconY:u.teamIcon?Math.round(u.teamIcon.position.y):null, iconVis:u.teamIcon?u.teamIcon.visible:null});
+    });
+    groups.helpers.forEach(function(g){
+      const u=g.userData||{}; if(!u.teamRing) return;
+      out.helpers.push({kind:u.teamKind, ring:'#'+(u.teamRing.material.color.getHexString()), iconY:u.teamIcon?Math.round(u.teamIcon.position.y):null, iconVis:u.teamIcon?u.teamIcon.visible:null});
+    });
+    if(playerMesh){ const u=playerMesh.userData; out.player={ring:u.teamRing?'#'+u.teamRing.material.color.getHexString():null, icon:!!u.teamIcon}; }
+    return out;
+  }
   function debugFX(){
     return { swing: (typeof G !== 'undefined' && G && G.swing) ? {t:G.swing.t,dur:G.swing.dur,dir:G.swing.dir,gun:!!G.swing.gun} : null,
       arcs: slashArcs.map(function(a){ const v=a.position.clone().project(camera); return {v:a.visible,o:+(a.material.opacity||0).toFixed(2),s:+(a.scale.x||0).toFixed(2),p:[Math.round(a.position.x),Math.round(a.position.y),Math.round(a.position.z)], ndc:[+v.x.toFixed(2),+v.y.toFixed(2)], parent:!!a.parent, rootVis:root?root.visible:null, frust:a.frustumCulled}; }),
@@ -948,7 +1144,7 @@ const Renderer3D = (function(){
 
   return {
     init, setMode, setView, sync, render, resize, setQuality, screenToWorld,
-    shake, debugMetrics, debugModels, debugFX,
+    shake, debugMetrics, debugModels, debugFX, debugTeams,
     get ready(){ return !!renderer; }
   };
 })();

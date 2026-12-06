@@ -44,7 +44,7 @@ function homeScreen(){
   if(window.Renderer3D && Renderer3D.setMode) Renderer3D.setMode('menu');
   if(window.QTE && QTE.isActive()) QTE.cancel('home');
   const v = $('#hmVersion');
-  if(v) v.textContent = 'v2.0 · 3D 夜码头 · 桌面技能结印';
+  if(v) v.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v2.0 - r.c. 2';
 }
 function openModeSelect(){
   state = 'mode';
@@ -100,6 +100,26 @@ function openModal(title, body, yesTxt, onYes, noTxt, onNo){
   modalNoFn = onNo || null;
   showScreen('modal');
 }
+
+/* 顶部浮动提示：替代主角头顶世界文字 */
+function gameNotice(text, color, ms){
+  if(!text) return;
+  const box = $('#gameNotice');
+  if(!box) return;
+  const d = document.createElement('div');
+  d.className = 'gnotice';
+  d.textContent = text;
+  d.style.color = color || '#e8c85a';
+  box.appendChild(d);
+  while(box.children.length > 3) box.removeChild(box.firstChild);
+  setTimeout(function(){
+    d.classList.add('out');
+    setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 280);
+  }, ms || 1900);
+}
+/* 兼容旧 noticeAt(G.x, G.y, text, color, size) 调用：忽略坐标，走顶部提示 */
+function noticeAt(x, y, text, color, size){ gameNotice(text, color); }
+
 let toastT = null;
 function toast(txt){
   const el = $('#toast');
@@ -488,7 +508,7 @@ function openChestPanel(isTut, type, box){
 
   if(def.cost > 0 && G.silver < def.cost){
     SFX.hurt();
-    addText(G.x, G.y - 70, '银元不够', '#e08b82', 15);
+    noticeAt(G.x, G.y - 70, '银元不够', '#e08b82', 15);
     if(G.openAll) stopAllChests();
     return;
   }
@@ -536,19 +556,19 @@ function doOpenChest(isTut, t, box){
 function openAllChests(){
   if(!G || state !== 'game' || paused || cutting || G.over) return;
   const list = G.chests.slice();
-  if(!list.length){ addText(G.x, G.y - 70, '场上没有宝箱', '#8a9099', 14); return; }
+  if(!list.length){ noticeAt(G.x, G.y - 70, '场上没有宝箱', '#8a9099', 14); return; }
   let silver = 0, blood = 0;
   list.forEach(function(b){
     const d = CHEST_TYPES[b.type] || CHEST_TYPES.normal;
     silver += d.cost || 0;
     blood += Math.round(G.maxHp * (d.hpCost || 0));
   });
-  if(G.silver < silver){ SFX.hurt(); addText(G.x, G.y - 70, '银元不够 · 全开要 ' + silver, '#e08b82', 15); return; }
-  if(G.hp - blood < 1){ SFX.hurt(); addText(G.x, G.y - 70, '血量不够 · 全开要割 ' + blood + ' 血', '#e08b82', 15); return; }
+  if(G.silver < silver){ SFX.hurt(); noticeAt(G.x, G.y - 70, '银元不够 · 全开要 ' + silver, '#e08b82', 15); return; }
+  if(G.hp - blood < 1){ SFX.hurt(); noticeAt(G.x, G.y - 70, '血量不够 · 全开要割 ' + blood + ' 血', '#e08b82', 15); return; }
   const rank = { normal:0, ancient:1, cursed:2 };
   G.openAllQueue = list.slice().sort(function(a,b){ return (rank[a.type]||0) - (rank[b.type]||0); });
   G.openAll = true;
-  addText(G.x, G.y - 86, '一键开箱 · 共 ' + list.length + ' 个', '#e8b46a', 15);
+  noticeAt(G.x, G.y - 86, '一键开箱 · 共 ' + list.length + ' 个', '#e8b46a', 15);
   openAllChestStep();
 }
 function openAllChestStep(){
@@ -559,8 +579,8 @@ function openAllChestStep(){
   const box = q.shift();
   const t = box.type || 'normal';
   const def = CHEST_TYPES[t] || CHEST_TYPES.normal;
-  if(def.cost > 0 && G.silver < def.cost){ addText(G.x, G.y - 70, '银元不够 · 一键开箱中断', '#e08b82', 15); stopAllChests(); return; }
-  if(def.hpCost > 0 && G.hp - Math.round(G.maxHp * def.hpCost) < 1){ addText(G.x, G.y - 70, '血量不够 · 一键开箱中断', '#e08b82', 15); stopAllChests(); return; }
+  if(def.cost > 0 && G.silver < def.cost){ noticeAt(G.x, G.y - 70, '银元不够 · 一键开箱中断', '#e08b82', 15); stopAllChests(); return; }
+  if(def.hpCost > 0 && G.hp - Math.round(G.maxHp * def.hpCost) < 1){ noticeAt(G.x, G.y - 70, '血量不够 · 一键开箱中断', '#e08b82', 15); stopAllChests(); return; }
   openChestPanel(false, t, box);
 }
 function stopAllChests(){
@@ -571,7 +591,7 @@ function stopAllChests(){
 /* ---------------- 黑市 ---------------- */
 function marketOpen(){
   if(!G || G.over || state !== 'game' || paused) return;
-  if(G.marketUsed){ addText(G.x, G.y - 70, '今夜黑市已经开过了', '#8a9099', 14); return; }
+  if(G.marketUsed){ noticeAt(G.x, G.y - 70, '今夜黑市已经开过了', '#8a9099', 14); return; }
   openMarket();
 }
 function openMarket(){
@@ -811,7 +831,7 @@ function switchWeapon(i){
   G.swing = null;
   G.atkCd = Math.max(G.atkCd || 0, 0.14);
   const w = WEAPONS[G.weapon];
-  if(w){ addText(G.x, G.y - 78, w.name, '#e8b46a', 14); SFX.pick(); }
+  if(w){ noticeAt(G.x, G.y - 78, w.name, '#e8b46a', 14); SFX.pick(); }
   renderWeapons();
 }
 function cycleWeapon(dir){

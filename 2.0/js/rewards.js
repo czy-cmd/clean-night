@@ -146,14 +146,14 @@ const Reward = (function(){
       id:'cash:silver', cat:'cash', tag:'资源 · 兜底',
       name:'银元 ' + silverGain, desc:'局内黑市用现银', levelText:'永远可选',
       rar:'common', weight:8,
-      apply:function(){ G.silver += silverGain; addText(G.x, G.y - 70, '+' + silverGain + ' 银元', '#e8b46a', 15); },
+      apply:function(){ G.silver += silverGain; gameNotice('+' + silverGain + ' 银元', '#e8b46a'); },
       seenKey:'silver'
     });
     pool.push({
       id:'cash:heal', cat:'cash', tag:'补给 · 兜底',
       name:'金创药', desc:'回复 28 点 HP', levelText:'永远可选',
       rar:'common', weight:8,
-      apply:function(){ G.hp = Math.min(G.maxHp, G.hp + 28); addText(G.x, G.y - 70, '+28 HP', '#9fd0b8', 15); },
+      apply:function(){ G.hp = Math.min(G.maxHp, G.hp + 28); gameNotice('+28 HP', '#9fd0b8'); },
       seenKey:'heal'
     });
 

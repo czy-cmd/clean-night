@@ -519,7 +519,7 @@ function addCard(id){
   recomputeStats();
   if(c.mods && c.mods.allyCount) topUpHelpers();
   if(id === 'turf_order' || (c.mods && c.mods.hpAdd)) G.hp = Math.min(G.maxHp, G.hp + 15);
-  addText(G.x, G.y - 80, c.name, '#e8b46a', 15);
+  noticeAt(G.x, G.y - 80, c.name, '#e8b46a', 15);
 }
 function addRelic(id){
   if(!G || !RELIC_MAP[id]) return;
@@ -530,7 +530,7 @@ function addRelic(id){
   recomputeStats();
   if(r.onPick) r.onPick(G);
   if(id === 'relic_ticket') G.reviveLeft = Math.max(G.reviveLeft, 1);
-  addText(G.x, G.y - 82, '遗物 · ' + r.name, '#ffcf5a', 16);
+  noticeAt(G.x, G.y - 82, '遗物 · ' + r.name, '#ffcf5a', 16);
   SFX.levelup();
 }
 function addCurse(id){
@@ -540,7 +540,7 @@ function addCurse(id){
   G.curses.push(id);
   G.taken.curses[id] = 1;
   recomputeStats();
-  addText(G.x, G.y - 82, '诅咒 · ' + c.name, '#e0503c', 16);
+  noticeAt(G.x, G.y - 82, '诅咒 · ' + c.name, '#e0503c', 16);
   SFX.hurt();
 }
 function addBoost(id){
@@ -551,7 +551,7 @@ function addBoost(id){
   G.boosts[id] = cur + 1;
   G.taken.boosts[id] = (G.taken.boosts[id] || 0) + 1;
   recomputeStats();
-  addText(G.x, G.y - 78, b.name + ' Lv.' + (cur+1), '#9fd0b8', 15);
+  noticeAt(G.x, G.y - 78, b.name + ' Lv.' + (cur+1), '#9fd0b8', 15);
 }
 function grantSkill(id){
   if(!G || !SKILLS[id]) return;
@@ -602,7 +602,7 @@ function nextNight(){
   if(!G.cleared && !G.tut) return;
   if(G.chests.length && !G.skipChestWarn){
     G.skipChestWarn = true;
-    addText(G.x, G.y - 78, '还有 ' + G.chests.length + ' 个箱子没开 · 再按一次 L 直接过夜', '#e8b46a', 15);
+    noticeAt(G.x, G.y - 78, '还有 ' + G.chests.length + ' 个箱子没开 · 再按一次 L 直接过夜', '#e8b46a', 15);
     burst(G.x, G.y - 40, '#e8b46a', 6, 120, 1.8, { noRing:true });
     if(typeof updateHud === 'function') updateHud();
     return;

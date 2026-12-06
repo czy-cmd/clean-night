@@ -1224,3 +1224,18 @@ body.touch-mode #tSkillR{left:calc(50% + 58px) !important;}
 }
 
 body.touch-mode #hud .items{top:max(100px,calc(env(safe-area-inset-top) + 90px)) !important;}
+
+/* 顶部浮动提示框（替代主角头顶文字） */
+#gameNotice{position:absolute;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);
+  z-index:48;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;
+  width:min(94vw,780px);}
+.gnotice{max-width:100%;padding:6px 16px;border:1px solid rgba(201,162,39,.45);
+  background:linear-gradient(180deg,rgba(14,19,17,.96),rgba(7,11,10,.96));
+  color:#e8c85a;font-size:13px;line-height:1.5;letter-spacing:.08em;text-align:center;
+  box-shadow:0 10px 34px rgba(0,0,0,.6);white-space:normal;word-break:break-word;
+  animation:gnoticeIn .18s ease both;}
+.gnotice.out{animation:gnoticeOut .28s ease forwards;}
+@keyframes gnoticeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes gnoticeOut{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-14px)}}
+.qte-arrow .k{font-size:13px;line-height:1.1;font-weight:700;color:#ffe9a3;letter-spacing:.04em;}
+.qte-arrow .n{font-size:9px;line-height:1;color:#9a8a52;}

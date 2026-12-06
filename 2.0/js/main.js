@@ -92,6 +92,7 @@ window.CN2 = {
   buy(tab, id){ return buyShopItem(tab, id); },
   qteStart(slot){ return window.QTE ? QTE.start(slot) : false; },
   qteClick(i){ return window.QTE ? QTE.clickArrow(i) : false; },
+  qtePress(dir){ return window.QTE ? QTE.press(dir) : false; },
   castSkill(i, p){ castSkill(i, p || 1); },
   win(){ if(G){ G.won = true; showResult(true); } }
 };
