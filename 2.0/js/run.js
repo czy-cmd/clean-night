@@ -205,9 +205,10 @@ function startRun(mode){
     skillsUnlocked: SAVE.skills()
   };
 
-  // 技能装配（最多 3 个槽）
+  // 技能装配（最多 3 个槽；铺子里可指定优先装配）
   const unlocked = SAVE.skills().filter(function(id){ return SKILLS[id]; });
-  const order = SKILL_IDS.filter(function(id){ return unlocked.indexOf(id) >= 0; });
+  const picked = (SAVE.skillSlots() || []).filter(function(id){ return unlocked.indexOf(id) >= 0; });
+  const order = picked.concat(SKILL_IDS.filter(function(id){ return unlocked.indexOf(id) >= 0 && picked.indexOf(id) < 0; }));
   order.slice(0, 3).forEach(function(id, i){
     G.skills[i] = { id:id, lvl: Math.max(1, SAVE.skillLevel(id) || 1), cd:0, failCd:0 };
   });

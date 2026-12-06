@@ -27,6 +27,9 @@ const Renderer3D = (function(){
   const parts = [];
   const marks = [];
   let qteRing = null;
+  let viewMode = 'threeQuarter';
+  const slashArcs = [];
+  let muzzle = null;
 
   const raycaster = (typeof THREE !== 'undefined') ? new THREE.Raycaster() : null;
   const planeZ0 = (typeof THREE !== 'undefined') ? new THREE.Plane(new THREE.Vector3(0,0,1), 0) : null;
@@ -313,6 +316,14 @@ const Renderer3D = (function(){
     qteRing = new THREE.Mesh(new THREE.TorusGeometry(52, 2.2, 6, 40), new THREE.MeshBasicMaterial({ color:0xffcf5a, transparent:true, opacity:.8 }));
     qteRing.rotation.x = -Math.PI/2; qteRing.visible = false; root.add(qteRing);
 
+    // 刀光弧 + 枪口火光
+    for(let i=0;i<3;i++){
+      const arc = new THREE.Mesh(new THREE.RingGeometry(44 + i*7, 52 + i*7, 30, 1, 0, Math.PI*0.9),
+        new THREE.MeshBasicMaterial({ color: i === 0 ? 0xfff4dc : 0xffcf5a, transparent: true, opacity: 0,
+          side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      arc.rotation.x = 0; arc.visible = false; root.add(arc); slashArcs.push(arc);
+    }
+    muzzle = glowSprite(0xffe0a0, 70, 0); muzzle.visible = false; root.add(muzzle);
     // BOSS 预警环池
     for(let i=0;i<10;i++){
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32),
@@ -500,6 +511,9 @@ const Renderer3D = (function(){
     if(mode === 'menu' || !G){
       entityRoot.visible = false;
       menuRoot.visible = true;
+      for(const arc of slashArcs) arc.visible = false;
+      if(muzzle) muzzle.visible = false;
+      if(qteRing) qteRing.visible = false;
       animateMenu(dt);
       updateLights(null);
       return;
@@ -519,8 +533,18 @@ const Renderer3D = (function(){
     const sy = shake ? rand(-shake, shake) : 0;
     const hitZoom = (G.hitstop > 0) ? 8 : 0;
     const distMul = (aspect < 1) ? clamp(1.1 / aspect, 1, 1.45) : 1;
-    camera.position.set(camX + 120 + sx, camY + sy + 50, 940 * distMul - hitZoom);
-    camera.lookAt(camX + 200 + sx*0.3, 130 + sy*0.2, -100);
+    let offX = 120, baseY = 430, baseZ = 940, lookY = 130, lookZ = -100;
+    if(viewMode === 'side'){ offX = 30; baseY = 330; baseZ = 1000; lookY = 150; lookZ = -40; }
+    else if(viewMode === 'high'){ offX = 250; baseY = 620; baseZ = 830; lookY = 60; lookZ = -170; }
+    let swingKick = 0, swingPunch = 0;
+    if(G.swing && (typeof shakeOn === 'undefined' || shakeOn)){
+      const k = clamp((G.swing.t || 0) / Math.max(0.05, G.swing.dur || .17), 0, 1);
+      const power = G.swing.big ? 1.6 : 1;
+      swingKick = (G.swing.dir || 1) * (1 - k) * 22 * power;
+      swingPunch = (1 - k) * 14 * power;
+    }
+    camera.position.set(camX + offX + sx + swingKick, baseY + sy + jumpY, baseZ * distMul - hitZoom - swingPunch);
+    camera.lookAt(camX + offX + 80 + sx*0.3 + swingKick*0.5, lookY + sy*0.2, lookZ);
     camera.updateProjectionMatrix();
 
     updateLights(G);
@@ -536,6 +560,29 @@ const Renderer3D = (function(){
     playerMesh.userData.shadow.visible = true;
     // 冲刺残影
     playerMesh.userData.body.rotation.z = (G.dashT > 0) ? -0.25 * G.facing : (G.hurtT > 0 ? -0.12 : 0);
+    // 刀光弧 / 枪口火光
+    const sw = G.swing;
+    for(let i=0;i<slashArcs.length;i++){
+      const arc = slashArcs[i];
+      if(sw && !sw.gun){
+        const k = clamp((sw.t || 0) / Math.max(0.05, sw.dur || .17), 0, 1);
+        arc.visible = true;
+        arc.position.set(G.x, GROUND - G.y + 34, 18 + i*2);
+        arc.rotation.z = (sw.dir || 1) > 0 ? (-1.25 + k * 2.4) : (Math.PI + 1.25 - k * 2.4);
+        const sc = (sw.big ? 1.5 : 1) * (0.55 + k * 1.05) * (1 + i*0.12);
+        arc.scale.setScalar(sc);
+        arc.material.opacity = (1 - k) * (i === 0 ? .95 : .55);
+      } else arc.visible = false;
+    }
+    if(muzzle){
+      const gun = sw && sw.gun && (sw.t || 0) < 0.09;
+      muzzle.visible = !!gun;
+      if(gun){
+        muzzle.position.set(G.x + (G.facing||1)*34, GROUND - G.y + 40, 24);
+        muzzle.scale.setScalar(58 + Math.random()*22);
+        muzzle.material.opacity = .95;
+      }
+    }
     // 结印环
     if(qteRing){
       const on = window.QTE && QTE.isActive();
@@ -838,6 +885,9 @@ const Renderer3D = (function(){
     renderer.setSize(W3, H3, false);
   }
 
+  function setView(v){
+    viewMode = (v === 'side' || v === 'high') ? v : 'threeQuarter';
+  }
   function setMode(m){
     mode = m || 'menu';
     if(mode === 'menu'){ camX = null; }
@@ -884,6 +934,11 @@ const Renderer3D = (function(){
     out.hurt = (typeof G !== 'undefined' && G) ? G.hurtT : null;
     return out;
   }
+  function debugFX(){
+    return { swing: (typeof G !== 'undefined' && G && G.swing) ? {t:G.swing.t,dur:G.swing.dur,dir:G.swing.dir,gun:!!G.swing.gun} : null,
+      arcs: slashArcs.map(function(a){ const v=a.position.clone().project(camera); return {v:a.visible,o:+(a.material.opacity||0).toFixed(2),s:+(a.scale.x||0).toFixed(2),p:[Math.round(a.position.x),Math.round(a.position.y),Math.round(a.position.z)], ndc:[+v.x.toFixed(2),+v.y.toFixed(2)], parent:!!a.parent, rootVis:root?root.visible:null, frust:a.frustumCulled}; }),
+      muzzle: muzzle ? muzzle.visible : null, parts: (typeof G !== 'undefined' && G) ? G.parts.length : 0, enemies: (typeof G !== 'undefined' && G) ? G.enemies.length : 0 };
+  }
   function debugMetrics(){
     if(!renderer) return { fps:0, calls:0, triangles:0, dpr:dpr, autoScale:autoScale };
     return { fps: Math.round(fps), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, dpr:dpr, autoScale:autoScale, quality:quality,
@@ -892,8 +947,8 @@ const Renderer3D = (function(){
   }
 
   return {
-    init, setMode, sync, render, resize, setQuality, screenToWorld,
-    shake, debugMetrics, debugModels,
+    init, setMode, setView, sync, render, resize, setQuality, screenToWorld,
+    shake, debugMetrics, debugModels, debugFX,
     get ready(){ return !!renderer; }
   };
 })();

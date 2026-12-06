@@ -46,7 +46,10 @@ function frame(t){
 function bootMain(){
   if(window.Renderer3D && Renderer3D.init){
     const ok = Renderer3D.init(cv);
-    if(ok) applyQualityFromSave();
+    if(ok){
+      applyQualityFromSave();
+      try{ Renderer3D.setView(SAVE.opt('view') || 'threeQuarter'); }catch(e){}
+    }
     if(!ok){
       const box = document.createElement('div');
       box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#05080a;color:#e8e4da;display:flex;align-items:center;justify-content:center;text-align:center;padding:32px;font:14px/1.9 "Microsoft YaHei",sans-serif';

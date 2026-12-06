@@ -93,11 +93,11 @@ const SAVE_DEF = function(){
     platform:null, tutorialDone:false,
     weapons:{ knife:1, dual:1, gun:0, dao:0, hook:0, blunderbuss:0 },
     weapon:'knife',
-    cards:{}, skills:{},
+    cards:{}, skills:{}, skillSlots:[],
     gear:{ hp:0, revive:0, ammo:0, silver:0, armor:0, bag:0 },
     talents:{ power:0, agility:0, life:0, eye:0, wealth:0, luck:0 },
     seen:{ cards:[], relics:[], curses:[], bosses:[], enemies:[] },
-    opts:{ sfx:true, shake:true, haptics:true, quality:'auto', aimAssist:true }
+    opts:{ sfx:true, shake:true, haptics:true, quality:'auto', aimAssist:true, view:'threeQuarter' }
   };
 };
 const LS = {
@@ -147,6 +147,7 @@ const SAVE = {
     for(const k in def.gear) if(d.gear[k] == null) d.gear[k] = 0;
     for(const k in def.talents) if(d.talents[k] == null) d.talents[k] = 0;
     for(const k in def.opts) if(d.opts[k] === undefined) d.opts[k] = def.opts[k];
+    if(!Array.isArray(d.skillSlots)) d.skillSlots = [];
     if(!d.seen || typeof d.seen !== 'object') d.seen = def.seen;
     ['cards','relics','curses','bosses','enemies'].forEach(function(k){ if(!Array.isArray(d.seen[k])) d.seen[k] = []; });
     this.data = d;
@@ -213,6 +214,8 @@ const SAVE = {
   skillLevels(){ return this.data.skills; },
   skillLevel(id){ return this.data.skills[id] || 0; },
   setSkillLevel(id, lv){ this.data.skills[id] = clamp(lv|0, 0, 2); this.save(); },
+  skillSlots(){ return (this.data.skillSlots || []).slice(0,3); },
+  setSkillSlots(a){ this.data.skillSlots = (a||[]).slice(0,3); this.save(); },
 
   gear(){ return this.data.gear; },
   gearLevel(id){ return this.data.gear[id] || 0; },
@@ -276,10 +279,14 @@ function resize(){
   const hint = document.getElementById('rotateHint');
   if(hint){
     const showHint = pmode === 'mobile' && portrait && viewW < 900;
-    hint.classList.toggle('on', showHint);
+    hint.classList.remove('on');
     if(showHint){
       if(window.__rotT) clearTimeout(window.__rotT);
       window.__rotT = setTimeout(function(){ hint.classList.remove('on'); }, 4200);
+      if(!window.__rotToast){
+        window.__rotToast = true;
+        setTimeout(function(){ if(typeof toast === 'function') toast('建议横屏游玩 · 竖屏按键偏小'); }, 700);
+      }
     }
   }
 }

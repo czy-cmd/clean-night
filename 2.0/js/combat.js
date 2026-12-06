@@ -118,8 +118,9 @@ function damageEnemy(e, dmg, dirX, crit){
   hitstop(crit ? 0.06 : 0.038);
   G.flash = Math.max(G.flash, crit ? 0.055 : 0.03);
   burst(e.x, e.y - e.h*0.55, crit ? '#ffe2a8' : '#e8c48a',
-        crit ? 24 : 13, crit ? 380 : 280, crit ? 4.6 : 3.6, { ring: crit ? 150 : 100 });
-  burst(e.x, e.y - e.h*0.55, '#fff4dc', crit ? 8 : 5, 460, 3.2, { noRing:true, grav:160 });
+        crit ? 36 : 22, crit ? 430 : 330, crit ? 5 : 4, { ring: crit ? 190 : 140 });
+  burst(e.x, e.y - e.h*0.55, '#fff4dc', crit ? 16 : 10, 520, 3.6, { noRing:true, grav:160 });
+  burst(e.x, e.y - e.h*0.55, crit ? '#fff0b8' : '#ffd9a0', crit ? 14 : 9, 240, 2.6, { noRing:true, ring: 70 });
   if(ST && ST.burn > 0 && e.type !== 'boss'){ e.burn = Math.max(e.burn || 0, 2.2); e.burnDmg = ST.burn * 2; }
   if(crit) addText(e.x, e.y - e.h - 10, '暴击', '#ffe9a3', 13);
   SFX.hit();
@@ -257,7 +258,13 @@ function playerAttack(){
     }
     G.vx += f * (G.onGround ? 300 : 150);
     if(G.onGround) G.squash = 0.94;
-    shake(hit ? 3.2 : 1.4, 0.06);
+    shake(hit ? 7.5 : 4.2, 0.13);
+    if(hit){
+      burst(px + f*Math.min(range,90), py - 34, '#ffe9b8', 16, 300, 3.4, { ring: Math.min(140, range*1.2), up: 20 });
+      G.flash = Math.max(G.flash, 0.05);
+    } else {
+      burst(px + f*Math.min(range,70), py - 34, '#c9b78a', 6, 150, 2.2, { noRing:true });
+    }
     G.swing = { t:0, dur:0.17, dir:f, range:range, big:hit };
     if(hit){ G.flash = Math.max(G.flash, 0.035); SFX.crit(); } else SFX.hit();
   } else {
@@ -287,6 +294,8 @@ function playerAttack(){
       }
     }
     G.swing = { t:0, dur:0.1, dir:f, range:0, big:false, gun:true };
+    shake(2.8, 0.06);
+    burst(px + f*30, py - 37, '#ffe0a0', 7, 220, 2.4, { noRing:true });
     SFX.shoot();
   }
 

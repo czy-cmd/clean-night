@@ -1191,3 +1191,36 @@ body.touch-mode #nextHint{bottom:max(58px,calc(env(safe-area-inset-bottom) + 50p
 #qte{pointer-events:none !important;}
 #qte .qtebox{pointer-events:auto;}
 #qte .qte-arrow{pointer-events:auto !important;}
+.shop-card .sc-btn.sc-eq{margin-top:4px;border-color:#2a4a40;color:#6fd8b8;}
+.shop-card .sc-btn.sc-eq:hover{background:#10241e;}
+
+/* 2.1 UI 调整：技能栏到顶端；物品栏离开暂停键下方；视角按钮 */
+#hud .skills{top:max(8px,env(safe-area-inset-top)) !important;bottom:auto !important;left:50% !important;
+  right:auto !important;transform:translateX(-50%) !important;z-index:16 !important;}
+#hud .skills .slot{width:62px !important;height:44px !important;background:rgba(6,11,14,.7) !important;}
+#hud .skills .slot .sn{font-size:10px !important;}
+#bossBar{top:max(64px,calc(env(safe-area-inset-top) + 56px)) !important;}
+#viewBtn{position:static;width:34px;height:34px;border:1px solid #33424b;background:rgba(10,15,19,.78);
+  color:#9fb8c9;font-size:11px;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;border-radius:6px;}
+#viewBtn:active{background:#2a333c;color:#e8c85a;}
+@media (min-width:901px){
+  #hud .items{left:auto !important;top:auto !important;right:max(16px,env(safe-area-inset-right)) !important;
+    bottom:max(70px,calc(env(safe-area-inset-bottom) + 58px)) !important;flex-direction:row !important;
+    width:auto !important;height:auto !important;max-width:min(42vw,360px);flex-wrap:wrap;justify-content:flex-end;}
+}
+body.touch-mode #hud .skills{display:none !important;}
+body.touch-mode #tSkillQ,body.touch-mode #tSkillE,body.touch-mode #tSkillR{
+  top:max(8px,env(safe-area-inset-top)) !important;bottom:auto !important;left:50% !important;right:auto !important;
+  width:50px !important;height:50px !important;z-index:29 !important;font-size:10px !important;transform:translateX(-50%) !important;}
+body.touch-mode #tSkillQ{left:calc(50% - 58px) !important;}
+body.touch-mode #tSkillE{left:50% !important;}
+body.touch-mode #tSkillR{left:calc(50% + 58px) !important;}
+@media (orientation:portrait){
+  body.touch-mode #tSkillQ,body.touch-mode #tSkillE,body.touch-mode #tSkillR{top:max(6px,env(safe-area-inset-top)) !important;width:44px !important;height:44px !important;}
+  body.touch-mode #tSkillQ{left:calc(50% - 50px) !important;}
+  body.touch-mode #tSkillE{left:calc(50% - 22px) !important;}
+  body.touch-mode #tSkillR{left:calc(50% + 6px) !important;}
+  body.touch-mode #hud .skills{display:none !important;}
+}
+
+body.touch-mode #hud .items{top:max(100px,calc(env(safe-area-inset-top) + 90px)) !important;}

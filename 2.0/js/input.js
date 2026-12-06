@@ -67,6 +67,7 @@ function setupInput(){
     if((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) edge.dodge = true;
     if((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat) edge.jump = true;
     if(e.code === 'KeyK' && !e.repeat) marketOpen();
+    if(e.code === 'KeyV' && !e.repeat) cycleView();
     if(e.code === 'KeyL' && !e.repeat) nextNight();
     if(/^Digit[1-6]$/.test(e.code) && !e.repeat) switchWeapon(parseInt(e.code.slice(5), 10) - 1);
     if(e.code === 'KeyI' && !e.repeat) edge.sk1 = true;
@@ -292,6 +293,8 @@ function bindUI(){
     renderSettings();
   });
   on('setAimBtn', function(){ audioInit(); SAVE.setOpt('aimAssist', !SAVE.opt('aimAssist')); renderSettings(); });
+  on('setViewBtn', function(){ audioInit(); cycleView(); });
+  on('viewBtn', function(e){ if(e) e.stopPropagation(); audioInit(); cycleView(); });
   on('setWipe', function(){
     openModal('清空存档', '夜钱、解锁、结局记录全部清掉，不能恢复。', '清空', function(){ SAVE.wipe(); location.reload(); }, '算了', function(){ showScreen('settings'); });
   });

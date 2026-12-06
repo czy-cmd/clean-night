@@ -246,6 +246,18 @@ function openSettings(){
   showScreen('settings');
   renderSettings();
 }
+function cycleView(){
+  const order = ['side','threeQuarter','high'];
+  const names = { side:'侧视', threeQuarter:'斜视', high:'俯视' };
+  const cur = SAVE.opt('view') || 'threeQuarter';
+  const next = order[(order.indexOf(cur) + 1) % order.length];
+  SAVE.setOpt('view', next);
+  if(window.Renderer3D && Renderer3D.setView) Renderer3D.setView(next);
+  renderSettings();
+  SFX.pick();
+  toast('视角 · ' + (names[next] || next));
+}
+
 function renderSettings(){
   const q = SAVE.opt('quality') || 'auto';
   const qn = { auto:'自动', high:'高', low:'省电' };
@@ -256,6 +268,8 @@ function renderSettings(){
   set('setHapticVal', SAVE.opt('haptics') ? '开' : '关');
   set('setQualityVal', qn[q] || q);
   set('setAimVal', SAVE.opt('aimAssist') ? '开' : '关');
+  const vn = { side:'侧视', threeQuarter:'斜视', high:'俯视' };
+  set('setViewVal', vn[SAVE.opt('view')] || '斜视');
   setAudioOpts(SAVE.sfx(), SAVE.shake(), SAVE.opt('haptics'));
   if(window.Renderer3D && Renderer3D.setQuality) { try{ Renderer3D.setQuality(q); }catch(e){} }
 }
@@ -298,6 +312,18 @@ function itemStatus(it){
     return { owned: lv >= (it.max || 5), maxed: lv >= (it.max || 5), level: lv, max: it.max || 5 };
   }
   return { owned:false, maxed:false, level:0, max:1 };
+}
+
+function equipSkill(id){
+  if(!id) return;
+  const slots = SAVE.skillSlots();
+  const i = slots.indexOf(id);
+  if(i >= 0){ slots.splice(i,1); SAVE.setSkillSlots(slots); SFX.pick(); toast('已卸下 ' + (SKILLS[id] ? SKILLS[id].name : id)); return; }
+  slots.push(id);
+  while(slots.length > 3) slots.shift();
+  SAVE.setSkillSlots(slots);
+  SFX.levelup();
+  toast('已装配 ' + (SKILLS[id] ? SKILLS[id].name : id));
 }
 
 function renderShop(){
@@ -374,6 +400,16 @@ function renderShop(){
       if(ok) renderShop();
     };
     d.appendChild(btn);
+    // 技能：已拥有时可指定装配到 3 个技能槽
+    if(it.kind === 'skill' && s.level > 0){
+      const slots = SAVE.skillSlots();
+      const equipped = slots.indexOf(it.skill) >= 0;
+      const eq = document.createElement('button');
+      eq.className = 'sc-btn sc-eq' + (equipped ? ' owned' : '');
+      eq.textContent = equipped ? '已装配' : '装到技能槽';
+      eq.onclick = function(ev){ ev.stopPropagation(); equipSkill(it.skill); renderShop(); };
+      d.appendChild(eq);
+    }
     d.onclick = function(){ if(!btn.disabled) btn.click(); };
     grid.appendChild(d);
   });
