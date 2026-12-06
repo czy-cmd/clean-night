@@ -309,7 +309,7 @@ const BOSS_AI = (function(){
         const dx = Math.abs(G.x - b.x);
         if(b.atkCount === 0){
           if(dx > 110 && dx < 640){
-            if(typeof pullPlayer === 'function') pullPlayer(b.facing, 230);
+            if(typeof pullPlayer === 'function') pullPlayer(-b.facing, 230);
             hitPlayer(b.dmg*.9);
             burst(G.x, G.y - 30, '#5b8fd6', 20, 220, 3, { ring: 100 });
           }

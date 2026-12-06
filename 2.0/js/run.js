@@ -443,6 +443,7 @@ function spawnEnemy(type, x){
     summonT: rand(1.5, 3)
   };
   G.enemies.push(e);
+  try{ SAVE.markSeen('enemies', type); }catch(err){}
   return e;
 }
 
@@ -484,6 +485,7 @@ function spawnBoss(forceId){
   };
   G.boss = b;
   G.enemies.push(b);
+  try{ SAVE.markSeen('bosses', def.id); }catch(err){}
   G.bossIndex++;
   G.banner = def.name + ' · ' + (def.title || '当心');
   G.bannerT = 2.6;
