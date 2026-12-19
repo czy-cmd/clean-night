@@ -1605,3 +1605,40 @@ body.touch-mode #hud .items .islot .ik{font-size:14px !important;}
 
 /* r.c.4：右上角新增「当前剩余 X 只怪物」一行，触屏道具栏下移，避免压到暂停键 */
 body.touch-mode #hud .items{top:max(148px,calc(env(safe-area-inset-top) + 140px)) !important;}
+
+/* ===== r.c.5：开局抽血 ===== */
+#gacha{background:radial-gradient(ellipse at 50% 38%,rgba(38,30,14,.55),rgba(6,9,10,.96) 62%);}
+.gc-panel{width:min(94vw,560px);max-width:min(94vw,560px);padding:30px 34px 26px;text-align:center;
+  background:linear-gradient(180deg,rgba(20,25,22,.96),rgba(8,12,12,.98));
+  border-color:#3d4436;box-shadow:0 0 0 1px rgba(232,180,106,.06) inset,0 30px 90px rgba(0,0,0,.8);}
+.gc-panel .psub{color:#8a9086;letter-spacing:.14em;line-height:1.7;}
+.gc-stage{margin:18px auto 0;padding:14px 12px 16px;border:1px solid #2b332c;border-radius:4px;
+  background:radial-gradient(ellipse at 50% 42%,rgba(232,180,106,.10),rgba(8,12,12,.2) 70%);position:relative;overflow:hidden;}
+.gc-stage::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(232,180,106,.65),transparent);}
+.gc-num{font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-weight:700;font-size:clamp(58px,12vw,104px);line-height:1.08;
+  letter-spacing:.02em;color:#ffe08a;font-variant-numeric:tabular-nums;
+  text-shadow:0 0 36px rgba(232,180,106,.35),0 2px 0 rgba(0,0,0,.5);}
+.gc-num.idle{color:#5c5238;text-shadow:none;}
+.gc-num.pop{animation:gcPop .42s cubic-bezier(.2,1.5,.4,1);}
+@keyframes gcPop{0%{transform:scale(.72);filter:brightness(1.8);}60%{transform:scale(1.08);}100%{transform:scale(1);filter:none;}}
+.gc-unit{font-size:11px;letter-spacing:.42em;text-indent:.42em;color:#8a8f84;}
+.gc-meta{display:flex;gap:26px;justify-content:center;margin-top:12px;font-size:12px;letter-spacing:.1em;color:#7c847b;}
+.gc-meta b{color:var(--gold2);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;}
+.gc-tip{margin-top:12px;min-height:38px;font-size:12px;line-height:1.7;letter-spacing:.05em;color:#8f958b;display:flex;align-items:center;justify-content:center;}
+.gc-btns{margin-top:2px;gap:12px;}
+.gc-btns .btn{min-width:128px;padding:12px 18px;font-size:13.5px;}
+@media (max-width:640px){
+  .gc-panel{padding:22px 16px 18px;}
+  .gc-btns .btn{min-width:104px;padding:11px 12px;font-size:12.5px;}
+}
+@media (max-height:520px){
+  .gc-panel{padding:12px 20px 12px;}
+  .gc-panel .ptitle{font-size:20px;}
+  .gc-panel .psub{margin-top:4px;font-size:10px;}
+  .gc-stage{margin-top:8px;padding:4px 8px 8px;}
+  .gc-num{font-size:clamp(40px,9vh,64px);}
+  .gc-meta{margin-top:4px;}
+  .gc-tip{margin-top:4px;min-height:18px;font-size:11px;}
+  .gc-panel .thin{margin:10px 0;}
+  .gc-btns .btn{padding:9px 14px;font-size:12px;}
+}

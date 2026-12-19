@@ -82,7 +82,8 @@ function computeStats(){
 }
 
 function baseMaxHp(){
-  return 100 + 20 * ((SAVE.data.gear && SAVE.data.gear.hp) || 0);
+  const base = (G && G.baseHp) ? G.baseHp : 100;   // 开局抽血抽到的初始最大 HP（默认 100）
+  return base + 20 * ((SAVE.data.gear && SAVE.data.gear.hp) || 0);
 }
 function recomputeStats(){
   if(!G) return;
@@ -142,6 +143,7 @@ function snapshotRun(){
   if(!G) return null;
   return {
     night: G.night, mode: G.mode, diff: G.diff, diffSub: G.sub || '',
+    baseHp: G.baseHp || 100,
     hp: G.hp, maxHp: G.maxHp, silver: G.silver,
     kills: G.kills, damageTaken: G.damageTaken, usedRevive: !!G.usedRevive,
     reviveLeft: G.reviveLeft || 0, time: G.time || 0, respawns: G.respawns || 0,
@@ -185,6 +187,7 @@ function applyRunSnap(s){
   if(!G || !s) return;
   G.night = Math.max(1, (s.night | 0) || 1);
   if(G.mode === 'story') G.night = clamp(G.night, 1, G.totalNights);
+  G.baseHp = clamp(Math.round(+s.baseHp || 100), 10, 1000);
   G.silver = Math.max(0, +s.silver || 0);
   G.kills = Math.max(0, s.kills | 0);
   G.damageTaken = Math.max(0, s.damageTaken | 0);
@@ -228,7 +231,7 @@ function resumeRun(id){
 }
 
 /* ---------------- 开局 ---------------- */
-function startRun(mode, diffId, subId, restoreRec){
+function startRun(mode, diffId, subId, restoreRec, startHp){
   audioInit();
   if(typeof setFreeView === 'function') setFreeView(false);
   mode = (mode === 'story') ? 'story' : 'endless';
@@ -261,6 +264,7 @@ function startRun(mode, diffId, subId, restoreRec){
     respawns: 0,
     runId: (restoreRec && restoreRec.id) ? restoreRec.id : newRunId(),
     night: 1,
+    baseHp: clamp(Math.round(+startHp || 100), 10, 1000),   // 抽血所得初始最大 HP 基数（不含行装/强化）
     totalNights: (mode === 'story') ? STORY.nights : Infinity,
     cards: cards,
     story: { obey:0, defy:0, flags:{}, seen:{} },

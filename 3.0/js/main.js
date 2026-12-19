@@ -74,6 +74,7 @@ window.CN2 = {
   get state(){ return state; },
   get G(){ return G; },
   get SAVE(){ return SAVE; },
+  get gacha(){ return gachaCtx; },
   metrics(){
     return {
       state: state, paused: paused, pmode: pmode, fps: fpsShow,
@@ -83,7 +84,7 @@ window.CN2 = {
       render: (window.Renderer3D && Renderer3D.debugMetrics) ? Renderer3D.debugMetrics() : null
     };
   },
-  start(mode, diff, sub){ audioInit(); startRun(mode || 'endless', diff, sub); },
+  start(mode, diff, sub, hp){ audioInit(); startRun(mode || 'endless', diff, sub, null, hp); },
   resume(id){ return resumeRun(id); },
   runs(){ return runsList(); },
   openSaves(){ openSaves(); },

@@ -22,7 +22,7 @@
     <div class="lgmain">码头<span class="lgdot">·</span>清夜</div>
     <div class="lgseal">清</div>
   </div>
-  <div class="sub">v3.0 - r.c. 4</div>
+  <div class="sub">v3.0 - r.c. 5</div>
   <div class="barwrap"><div id="bootBar"></div></div>
   <div class="tip">清夜开堂，天亮收尸</div>
 </div>
@@ -42,7 +42,7 @@
       <button class="hbtn" id="hmSet">设　置</button>
       <button class="hbtn" id="hmAbout">关　于</button>
     </div>
-    <div class="hver" id="hmVersion">v3.0 - r.c. 4</div>
+    <div class="hver" id="hmVersion">v3.0 - r.c. 5</div>
   </div>
 </div>
 
@@ -98,6 +98,27 @@
     </div>
     <div class="row" style="margin-top:18px">
       <button class="btn ghost" id="mdBack">返回</button>
+    </div>
+  </div>
+</div>
+
+<!-- 开局抽血（r.c.5） -->
+<div class="screen" id="gacha">
+  <div class="panel gc-panel">
+    <div class="ptitle">开局抽血</div>
+    <div class="psub" id="gcSub">抽到多少血，本局初始最大 HP 就是多少</div>
+    <div class="gc-stage">
+      <div class="gc-num idle" id="gcNum">？</div>
+      <div class="gc-unit">初 始 最 大 HP</div>
+      <div class="gc-meta"><span>夜钱 <b id="gcMoney">0</b></span><span>剩余机会 <b id="gcLeft">3</b> / 3</span></div>
+    </div>
+    <div class="gc-tip" id="gcTip">共 3 次机会，每抽 40 夜钱 · 血量 10~1000 随机</div>
+    <div class="thin"></div>
+    <div class="row gc-btns">
+      <button type="button" class="btn gold" id="gcDraw">抽一次 · 40 夜钱</button>
+      <button type="button" class="btn gold hidden" id="gcRedraw">重抽 · 40 夜钱</button>
+      <button type="button" class="btn gold hidden" id="gcConfirm">确　认</button>
+      <button type="button" class="btn ghost" id="gcQuit">退出</button>
     </div>
   </div>
 </div>
@@ -190,7 +211,7 @@
       <div class="set-status" id="setStatus"></div>
     </div>
     <div class="set-foot">
-      <span id="setVer">v3.0 - r.c. 4</span>
+      <span id="setVer">v3.0 - r.c. 5</span>
       <button type="button" class="btn ghost mini" id="setBack">返回</button>
     </div>
   </div>
@@ -261,7 +282,7 @@
 <div class="screen" id="pause">
   <div class="panel">
     <div class="ptitle">暂停</div>
-    <div class="psub">当前这局暂停　·　进度在每夜开始时自动存档</div>
+    <div class="psub">当前这局暂停　·　每夜开始自动存档；结束游戏时可再选「保存」存成一份旧档</div>
     <div class="thin"></div>
     <div class="col">
       <button class="btn gold" id="pResume">继续游戏</button>
@@ -277,10 +298,11 @@
     <div class="psub">清夜开堂，天亮收尸</div>
     <div class="thin"></div>
     <div class="abouttxt">
-      版本：v3.0 - r.c. 4<br>
+      版本：v3.0 - r.c. 5<br>
       类型：3D 动作 Roguelite<br>
       剧情 5 夜，4 种结局；无尽每夜加量，每 4 夜一个 BOSS（BOSS 不占难度怪数）。<br><br>
-      <span class="hl">难度与存档</span>：开始游戏先选存档（新建 / 旧档），再选难度 Low（1~5）/ High（10~20）/ Max（30~40）/ Plus（50~60）/ XHigh（养老 70~82、职业 100~150）。每夜总怪数按档位随机，场上同时最多 20 只，少于 5 只立刻补到 20 或补完预算；BOSS 另外单算。阵亡后：有还魂 / 船票可「使用道具复活」原地满状态接着打；没有道具且不是 XHigh 可「复活」，除剧情外全部保留、从第一夜重来；XHigh 无道具只能离开并删档。每夜开始自动存档。<br><br>
+      <span class="hl">开局抽血</span>：新建对局选完难度、模式后，先抽本局初始最大 HP：3 次机会，每抽 40 夜钱，10~1000 随机；抽完可 重抽 / 确认 / 退出，抽到多少血就是多少血（回满），行装与强化的加血再叠在上面；不可跳过，「再来一局」也要重抽，读旧档不抽。<br><br>
+      <span class="hl">难度与存档</span>：开始游戏先选存档（新建 / 旧档），再选难度 Low（1~5）/ High（10~20）/ Max（30~40）/ Plus（50~60）/ XHigh（养老 70~82、职业 100~150）。每夜总怪数按档位随机，场上同时最多 20 只，少于 5 只立刻补到 20 或补完预算；BOSS 另外单算。阵亡后：有还魂 / 船票可「使用道具复活」原地满状态接着打；没有道具且不是 XHigh 可「复活」，除剧情外全部保留、从第一夜重来；XHigh 无道具只能离开并删档。每夜开始自动存档；暂停 → 结束游戏 有 结束 / 保存 / 取消，点「保存」把当前这局存成一份旧档并回主页。<br><br>
       <span class="hl">电脑端</span>（全键盘，无屏幕按键）：A D 移动 / <b>空格</b>跳 / 鼠标左键或 <b>J</b> 攻击 / <b>Shift</b> 闪避 / <b>I O P</b> 技能 / E 用物品 / <b>F</b> 开箱 / <b>M</b> 连开能开的箱子 / <b>K</b> 黑市 / 1–6 或滚轮换武器 / L 下一夜 / <b>F5</b> 或 V 切换视角 / <b>F11</b> 全屏 / H 自由视角 / ESC 暂停<br><br>
       <span class="hl">视角</span>：F5 或 V 在 平行视角 / 背后视角 / 第一人称 间切换（Minecraft 式），背后视角跟随移动方向。<br><br>
       <span class="hl">技能结印</span>：按技能键后出现 4~12 个方向，4~8 秒内按 W A S D 依次输入；错键扣 0.55 秒，超时散印。触屏直接释放。<br><br>
@@ -297,11 +319,12 @@
 <!-- 结束确认 -->
 <div class="screen" id="confirmEnd">
   <div class="panel">
-    <div class="ptitle" style="font-size:20px">确定结束本局？</div>
-    <div class="psub">本局已结束，夜钱照常结算</div>
+    <div class="ptitle" style="font-size:20px">结束本局？</div>
+    <div class="psub">「结束」按已过夜数结算夜钱；「保存」存成一份旧档并回主页，读档从当前这一夜开头重打</div>
     <div class="thin"></div>
     <div class="row">
       <button class="btn danger" id="ceYes">结束</button>
+      <button class="btn gold" id="ceSave">保存</button>
       <button class="btn ghost" id="ceNo">取消</button>
     </div>
   </div>

@@ -47,6 +47,7 @@ function escBack(){
     return;
   }
   if(on('confirmEnd')){ showScreen('pause'); return; }
+  if(on('gacha')){ gachaExit(); return; }
   if(on('dialog')) return;
   if(on('pick')) return;
   if(on('about')){ homeScreen(); return; }
@@ -319,15 +320,20 @@ function bindUI(){
   on('mdStory', function(){
     audioInit();
     const d = pendingDiff || { id:(SAVE.data && SAVE.data.diff) || 'high', sub:(SAVE.data && SAVE.data.diffSub) || '' };
-    pendingDiff = null;
-    startRun('story', d.id, d.sub || '');
+    pendingDiff = { id:d.id, sub:d.sub || '' };
+    openGacha('story', d.id, d.sub || '', 'new');
   });
   on('mdStage', function(){
     audioInit();
     const d = pendingDiff || { id:(SAVE.data && SAVE.data.diff) || 'high', sub:(SAVE.data && SAVE.data.diffSub) || '' };
-    pendingDiff = null;
-    startRun('endless', d.id, d.sub || '');
+    pendingDiff = { id:d.id, sub:d.sub || '' };
+    openGacha('endless', d.id, d.sub || '', 'new');
   });
+  // 开局抽血：抽一次 / 重抽（同一个入口，按当前界面状态扣 40 夜钱）、确认、退出
+  on('gcDraw', function(){ gachaRoll(); });
+  on('gcRedraw', function(){ gachaRoll(); });
+  on('gcConfirm', function(){ gachaConfirm(); });
+  on('gcQuit', function(){ gachaExit(); });
   on('mdBack', function(){ audioInit(); if(pendingDiff) openDiffSelect(); else homeScreen(); });
   on('platBack', function(){ audioInit(); homeScreen(); });
 
@@ -392,6 +398,13 @@ function bindUI(){
   on('pResume', function(){ resumeGame(); });
   on('pEnd', function(){ audioInit(); showScreen('confirmEnd'); });
   on('ceYes', function(){ audioInit(); endRunToHome(); });
+  on('ceSave', function(){
+    audioInit();
+    if(!G){ homeScreen(); return; }
+    saveRunProgress();     // 按当前这局状态存一份旧档（读档从当前这一夜开头重打），随后回主页
+    SFX.pick();
+    homeScreen();
+  });
   on('ceNo', function(){ showScreen('pause'); });
 
   on('resRevive', function(){
@@ -406,8 +419,7 @@ function bindUI(){
     const mode = G ? G.mode : 'endless';
     const did = G ? G.diff : ((SAVE.data && SAVE.data.diff) || 'high');
     const sub = G ? (G.sub || '') : ((SAVE.data && SAVE.data.diffSub) || '');
-    showScreen(null);
-    startRun(mode, did, sub);
+    openGacha(mode, did, sub, 'again');   // 再来一局也要抽血；退出则回主页
   });
   on('resMode', function(){ audioInit(); settleResultOnLeave(); homeScreen(); });
 

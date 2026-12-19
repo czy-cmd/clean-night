@@ -10,6 +10,8 @@ let shopTab = 'blade';
 let storyLock = false;
 let pickOnDone = null;
 let pendingDiff = null;
+let gachaCtx = null;    // 开局抽血：{ mode, diff, sub, origin, left, hp, rolling }
+let gachaLoop = null;
 
 /* ---------------- Boot ---------------- */
 function boot(){
@@ -45,7 +47,7 @@ function homeScreen(){
   if(window.Renderer3D && Renderer3D.setMode) Renderer3D.setMode('menu');
   if(window.QTE && QTE.isActive()) QTE.cancel('home');
   const v = $('#hmVersion');
-  if(v) v.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v3.0 - r.c. 4';
+  if(v) v.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v3.0 - r.c. 5';
 }
 function openModeSelect(){
   state = 'mode';
@@ -68,6 +70,136 @@ function openModeSelect(){
       + '<span class="mdc-num">' + dd.min + '~' + dd.max + ' 只 / 夜</span>'
       + '<span class="mdc-flag ' + (dd.respawn ? 'ok' : 'no') + '">' + (dd.respawn ? '可复活' : '阵亡删档') + '</span>';
   }
+}
+
+/* ---------------- 开局抽血（r.c.5） ----------------
+   选完难度 → 选完模式 → 抽血：3 次机会，每次 40 夜钱，10~1000 随机；
+   抽到的数就是本局初始最大 HP（回满），行装 / 强化的加血在此基础上叠加。
+   抽完显示 重抽 / 确认 / 退出；不可跳过（至少抽一次才能开局）。 */
+const GACHA_COST = 40;
+const GACHA_CHANCES = 3;
+const GACHA_HP_MIN = 10;
+const GACHA_HP_MAX = 1000;
+
+function gachaStopRoll(){
+  if(gachaLoop){ clearTimeout(gachaLoop); gachaLoop = null; }
+  if(gachaCtx) gachaCtx.rolling = false;
+}
+function openGacha(mode, diffId, subId, origin){
+  gachaStopRoll();
+  audioInit();
+  const dd = resolveDiff(diffId, subId);
+  mode = (mode === 'story') ? 'story' : 'endless';
+  gachaCtx = {
+    mode: mode, diff: dd.id, sub: dd.subId, origin: origin || 'new',
+    left: GACHA_CHANCES, hp: null, rolling: false
+  };
+  state = 'gacha';
+  paused = true;
+  if(typeof setFreeView === 'function') setFreeView(false);
+  setHud(false);
+  setTouch(false);
+  showScreen('gacha');
+  if(window.Renderer3D && Renderer3D.setMode) Renderer3D.setMode('menu');
+  const sub = $('#gcSub');
+  if(sub) sub.textContent = diffTag(dd) + ' · ' + runModeName(mode) + '　—　抽到多少血，本局初始最大 HP 就是多少';
+  renderGacha();
+}
+function renderGacha(){
+  const c = gachaCtx;
+  if(!c) return;
+  const money = SAVE.money();
+  const canPay = money >= GACHA_COST;
+  const rolling = !!c.rolling;
+  const drawn = c.hp != null;
+  const num = $('#gcNum'), mc = $('#gcMoney'), lf = $('#gcLeft'), tip = $('#gcTip');
+  if(mc) mc.textContent = money;
+  if(lf) lf.textContent = c.left;
+  if(num && !rolling){ num.textContent = drawn ? c.hp : '？'; num.classList.toggle('idle', !drawn); }
+  const draw = $('#gcDraw'), re = $('#gcRedraw'), ok = $('#gcConfirm');
+  if(draw){
+    draw.classList.toggle('hidden', drawn);
+    draw.disabled = rolling || !canPay || c.left <= 0;
+    draw.textContent = !canPay ? '夜钱不足 40' : ('抽一次 · ' + GACHA_COST + ' 夜钱');
+  }
+  if(re){
+    re.classList.toggle('hidden', !drawn);
+    re.disabled = rolling || c.left <= 0 || !canPay;
+    re.textContent = c.left <= 0 ? '机会用完' : (!canPay ? '夜钱不足 40' : ('重抽 · ' + GACHA_COST + ' 夜钱'));
+  }
+  if(ok){
+    ok.classList.toggle('hidden', !drawn);
+    ok.disabled = rolling || !drawn;
+    ok.textContent = '确　认';
+  }
+  const quit = $('#gcQuit'); if(quit) quit.disabled = false;
+  if(tip){
+    if(!drawn){
+      tip.textContent = !canPay
+        ? '夜钱不足 ' + GACHA_COST + '，抽不了；只能退出。'
+        : ('共 ' + GACHA_CHANCES + ' 次机会，每抽 ' + GACHA_COST + ' 夜钱 · 血量 ' + GACHA_HP_MIN + '~' + GACHA_HP_MAX + ' 随机');
+    } else if(c.left <= 0){
+      tip.textContent = GACHA_CHANCES + ' 次机会用完 · 确认以 ' + c.hp + ' 血开局，或退出';
+    } else if(!canPay){
+      tip.textContent = '夜钱不足 ' + GACHA_COST + '，只能按 ' + c.hp + ' 血确认，或退出';
+    } else {
+      tip.textContent = '抽到 ' + c.hp + ' 血 · 不满意可再花 ' + GACHA_COST + ' 夜钱重抽（剩余 ' + c.left + ' 次），或确认开局';
+    }
+  }
+}
+function gachaRoll(){
+  const c = gachaCtx;
+  if(!c || c.rolling || state !== 'gacha') return;
+  if(c.left <= 0 || SAVE.money() < GACHA_COST) return;
+  audioInit();
+  SAVE.setMoney(SAVE.money() - GACHA_COST);
+  c.left--;
+  c.rolling = true;
+  const num = $('#gcNum');
+  if(num) num.classList.remove('idle');
+  renderGacha();
+  let ticks = 0;
+  const total = 12;
+  const step = function(){
+    if(!gachaCtx || gachaCtx !== c || state !== 'gacha'){ gachaLoop = null; return; }
+    ticks++;
+    if(ticks < total){
+      if(num) num.textContent = randi(GACHA_HP_MIN, GACHA_HP_MAX);
+      if(typeof SFX !== 'undefined' && SFX.qteTick) SFX.qteTick();
+      const p = ticks / total;
+      gachaLoop = setTimeout(step, 40 + Math.round(70 * p * p));
+    } else {
+      gachaLoop = null;
+      c.rolling = false;
+      c.hp = randi(GACHA_HP_MIN, GACHA_HP_MAX);
+      renderGacha();
+      if(num){ num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
+      if(typeof SFX !== 'undefined' && SFX.coin) SFX.coin();
+    }
+  };
+  gachaLoop = setTimeout(step, 50);
+}
+function gachaConfirm(){
+  const c = gachaCtx;
+  if(!c || c.rolling || state !== 'gacha' || c.hp == null) return;
+  audioInit();
+  SFX.pick();
+  const hp = c.hp, mode = c.mode, diff = c.diff, sub = c.sub;
+  gachaStopRoll();
+  gachaCtx = null;
+  pendingDiff = null;
+  startRun(mode, diff, sub, null, hp);
+}
+function gachaExit(){
+  const c = gachaCtx;
+  if(!c) return;
+  const origin = c.origin;
+  gachaStopRoll();
+  gachaCtx = null;
+  audioInit();
+  SFX.deny();
+  if(origin === 'again'){ homeScreen(); return; }
+  openModeSelect();
 }
 
 /* ---------------- 平台选择 ---------------- */
@@ -459,7 +591,7 @@ function renderSettings(){
   setSw('sfx', !!SAVE.sfx());
   setSw('haptics', !!SAVE.opt('haptics'));
   const sv = $('#setVer');
-  if(sv) sv.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v3.0 - r.c. 4';
+  if(sv) sv.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v3.0 - r.c. 5';
   setAudioOpts(SAVE.sfx(), SAVE.shake(), SAVE.opt('haptics'));
   if(window.Renderer3D && Renderer3D.setQuality) { try{ Renderer3D.setQuality(q); }catch(e){} }
 }
