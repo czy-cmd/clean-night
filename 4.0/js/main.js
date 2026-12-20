@@ -85,6 +85,15 @@ window.CN2 = {
     };
   },
   start(mode, diff, sub, hp){ audioInit(); startRun(mode || 'endless', diff, sub, null, hp); },
+  launch(){ launchSelect(); },
+  enter(){ launchEnter(); },
+  launchInfo(){
+    return {
+      local: !!(window.CN_LOCAL && window.CN_LOCAL.on),
+      saveLabel: (window.CN_LOCAL && window.CN_LOCAL.saveLabel) || '',
+      setupUrl: CN_SETUP_URL, pagesUrl: CN_PAGES_URL, version: GAME_VERSION
+    };
+  },
   resume(id){ return resumeRun(id); },
   runs(){ return runsList(); },
   openSaves(){ openSaves(); },

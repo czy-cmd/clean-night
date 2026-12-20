@@ -112,7 +112,14 @@ const SAVE = {
 
   load(){
     let d = null;
-    try{ d = JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){ d = null; }
+    const local = !!(window.CN_LOCAL && window.CN_LOCAL.on);
+    // 4.0 r.c.2 本地版：主存档只认本地服务的 data\save.json（同步读；文件不存在 = 新档，删掉 json 即重置）
+    // 在线版（GitHub Pages）：照旧读 localStorage
+    if(local){
+      try{ d = window.CN_LOCAL.read(); }catch(e){ d = null; }
+    }else{
+      try{ d = JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){ d = null; }
+    }
     if(!d || typeof d !== 'object'){
       d = SAVE_DEF();
       // 一次性迁移 1.0 存档
@@ -164,10 +171,13 @@ const SAVE = {
     return d;
   },
   save(){
+    // 本地版：只写 data\save.json（服务端原子替换 + 上一份留 .bak）；在线版：写 localStorage
+    if(window.CN_LOCAL && window.CN_LOCAL.on){ window.CN_LOCAL.write(this.data); return; }
     try{ localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); }catch(e){}
   },
   reset(){
-    try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+    const local = !!(window.CN_LOCAL && window.CN_LOCAL.on);
+    if(!local){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
     this.data = SAVE_DEF();
     this.save();
   },
@@ -266,7 +276,12 @@ const SAVE = {
      合并后写入 localStorage 并按正常读档流程补全字段、应用设置。返回 { added, replaced } */
   adopt(inc){
     const m = mergeSaveImport(this.data, inc || {});
-    try{ localStorage.setItem(SAVE_KEY, JSON.stringify(m.data)); }catch(e){}
+    if(window.CN_LOCAL && window.CN_LOCAL.on){
+      // 本地版：合并结果直接写 data\save.json，再由 load() 从 JSON 读回
+      window.CN_LOCAL.write(m.data);
+    }else{
+      try{ localStorage.setItem(SAVE_KEY, JSON.stringify(m.data)); }catch(e){}
+    }
     this.load();
     return { added: m.added, replaced: m.replaced };
   }

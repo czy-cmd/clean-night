@@ -29,10 +29,7 @@ function boot(){
     const k = clamp((now - t0)/dur, 0, 1);
     if(bar) bar.style.width = (k*100).toFixed(1) + '%';
     if(k < 1) requestAnimationFrame(tick);
-    else setTimeout(function(){
-      if(!SAVE.platform()) platformSelect();
-      else homeScreen();
-    }, 220);
+    else setTimeout(function(){ launchSelect(); }, 220);
   })(t0);
 }
 
@@ -47,8 +44,53 @@ function homeScreen(){
   if(window.Renderer3D && Renderer3D.setMode) Renderer3D.setMode('menu');
   if(window.QTE && QTE.isActive()) QTE.cancel('home');
   const v = $('#hmVersion');
-  if(v) v.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v4.0 - r.c. 1';
+  if(v) v.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v4.0 - r.c. 2';
 }
+/* ---------------- 启动选择屏（r.c.2）：在线预览（GitHub Pages）/ 下载本地exe ---------------- */
+function cnLocalOn(){ return !!(window.CN_LOCAL && window.CN_LOCAL.on); }
+function launchSelect(){
+  state = 'launch';
+  paused = true;
+  if(typeof setFreeView === 'function') setFreeView(false);
+  setHud(false);
+  setTouch(false);
+  showScreen('launchSel');
+  if(window.Renderer3D && Renderer3D.setMode) Renderer3D.setMode('menu');
+  document.body.classList.toggle('local-on', cnLocalOn());
+  const v = $('#lsVer');
+  if(v) v.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v4.0 - r.c. 2';
+  const note = $('#lsNote');
+  if(note){
+    if(cnLocalOn()){
+      const lab = (window.CN_LOCAL && window.CN_LOCAL.saveLabel) || 'data\\save.json';
+      note.textContent = '已安装本地版 · 存档写入 ' + lab + '（JSON 文件）· 托盘图标右键可打开存档目录或退出';
+    }else{
+      note.textContent = '本地版：下载安装程序 → 运行安装 → 桌面 / 开始菜单「码头·清夜」→ 托盘常驻的本地服务挂网页，存档写入 data\\save.json；在线版存档留在浏览器 localStorage';
+    }
+  }
+}
+/* 本地版启动屏的「在线预览」：新标签打开 GitHub Pages；在线版的「在线预览」= 就在当前 GitHub Pages 进游戏 */
+function openPagesPreview(){
+  window.open(CN_PAGES_URL, '_blank', 'noopener');
+}
+function downloadLocalExe(){
+  // 跨域 a[download] 会被浏览器忽略，交给 GitHub Release 的附件响应头触发下载；新标签触发，当前页保留
+  const a = document.createElement('a');
+  a.href = CN_SETUP_URL;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.download = 'CleanNight-Setup.exe';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ if(a.parentNode) a.parentNode.removeChild(a); }, 0);
+  if(typeof toast === 'function') toast('已开始下载 CleanNight-Setup.exe，运行安装即可');
+}
+function launchEnter(){
+  if(!SAVE.platform()) platformSelect();
+  else homeScreen();
+}
+
 function openModeSelect(){
   state = 'mode';
   paused = true;
@@ -599,7 +641,7 @@ function renderSettings(){
   setSw('sfx', !!SAVE.sfx());
   setSw('haptics', !!SAVE.opt('haptics'));
   const sv = $('#setVer');
-  if(sv) sv.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v4.0 - r.c. 1';
+  if(sv) sv.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v4.0 - r.c. 2';
   setAudioOpts(SAVE.sfx(), SAVE.shake(), SAVE.opt('haptics'));
   if(window.Renderer3D && Renderer3D.setQuality) { try{ Renderer3D.setQuality(q); }catch(e){} }
 }

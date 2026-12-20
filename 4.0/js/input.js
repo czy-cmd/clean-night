@@ -331,6 +331,12 @@ function bindUI(){
   on('optMobile', function(){ audioInit(); choosePlatform('mobile'); });
   on('optDesktop', function(){ audioInit(); choosePlatform('desktop'); });
 
+  // r.c.2 启动选择屏：在线预览 / 下载本地exe（本地版：进入本地版 / 在线预览→GitHub Pages）
+  on('lsOnline', function(){ audioInit(); launchEnter(); });
+  on('lsLocal', function(){ audioInit(); launchEnter(); });
+  on('lsExe', function(){ audioInit(); downloadLocalExe(); });
+  on('lsPages', function(){ audioInit(); openPagesPreview(); });
+
   on('modalYes', function(){ if(modalYesFn) modalYesFn(); });
   on('modalNo', function(){ if(modalNoFn) modalNoFn(); });
 

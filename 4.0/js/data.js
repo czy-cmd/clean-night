@@ -7,9 +7,13 @@
 
 /* 版本：每次更新只改 RC_NO 一个数字 */
 const GAME_MAJOR = '4.0';
-const RC_NO = 1;
+const RC_NO = 2;
 const RC_VERSION = 'r.c. ' + RC_NO;
 const GAME_VERSION = 'v' + GAME_MAJOR + ' - ' + RC_VERSION;
+
+/* r.c.2 本地版入口：在线预览走 GitHub Pages；「下载本地exe」= GitHub Release 上的 Windows 安装程序（CleanNight-Setup.exe） */
+const CN_PAGES_URL = 'https://czy-cmd.github.io/clean-night/4.0/';
+const CN_SETUP_URL = 'https://github.com/czy-cmd/clean-night/releases/latest/download/CleanNight-Setup.exe';
 
 const W = 1280, H = 720;
 const WORLD_W = 3400;

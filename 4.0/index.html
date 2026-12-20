@@ -22,9 +22,30 @@
     <div class="lgmain">码头<span class="lgdot">·</span>清夜</div>
     <div class="lgseal">清</div>
   </div>
-  <div class="sub">v4.0 - r.c. 1</div>
+  <div class="sub">v4.0 - r.c. 2</div>
   <div class="barwrap"><div id="bootBar"></div></div>
   <div class="tip">清夜开堂，天亮收尸</div>
+</div>
+
+<!-- 启动选择（r.c. 2）：在线预览（GitHub Pages）/ 下载本地exe（Windows 安装程序） -->
+<div class="screen" id="launchSel">
+  <div class="homewrap">
+    <div class="hlogo">
+      <div class="hltop"><i></i><span>CLEAN&nbsp;NIGHT</span><i></i></div>
+      <div class="hlcn">码头<span class="hldot">·</span>清夜</div>
+      <div class="hlbot">清 夜 开 堂　天 亮 收 尸</div>
+      <div class="hlseal">清<br>夜</div>
+    </div>
+    <div class="ls-tip" id="lsTip">选 择 游 玩 方 式</div>
+    <div class="ls-btns">
+      <button class="ls-btn main ls-only-web" id="lsOnline"><span class="ls-ic">◈</span><span class="ls-t"><b>在线预览</b><i>GitHub Pages 在线版 · 打开即玩，存档留在浏览器</i></span></button>
+      <button class="ls-btn exe ls-only-web" id="lsExe"><span class="ls-ic">↓</span><span class="ls-t"><b>下载本地exe</b><i>Windows 安装程序 · 本地文件启动 · 存档写入 data\save.json</i></span></button>
+      <button class="ls-btn main ls-only-local" id="lsLocal"><span class="ls-ic">◈</span><span class="ls-t"><b>进入本地版</b><i>本地服务已启动 · 存档写入 data\save.json</i></span></button>
+      <button class="ls-btn pages ls-only-local" id="lsPages"><span class="ls-ic">↗</span><span class="ls-t"><b>在线预览</b><i>GitHub Pages 在线版 · 新标签打开</i></span></button>
+    </div>
+    <div class="ls-note" id="lsNote"></div>
+    <div class="hver" id="lsVer">v4.0 - r.c. 2</div>
+  </div>
 </div>
 
 <!-- 主页 -->
@@ -42,7 +63,7 @@
       <button class="hbtn" id="hmSet">设　置</button>
       <button class="hbtn" id="hmAbout">关　于</button>
     </div>
-    <div class="hver" id="hmVersion">v4.0 - r.c. 1</div>
+    <div class="hver" id="hmVersion">v4.0 - r.c. 2</div>
   </div>
 </div>
 
@@ -210,7 +231,7 @@
       <div class="set-status" id="setStatus"></div>
     </div>
     <div class="set-foot">
-      <span id="setVer">v4.0 - r.c. 1</span>
+      <span id="setVer">v4.0 - r.c. 2</span>
       <button type="button" class="btn ghost mini" id="setBack">返回</button>
     </div>
   </div>
@@ -297,7 +318,7 @@
     <div class="psub">清夜开堂，天亮收尸</div>
     <div class="thin"></div>
     <div class="abouttxt">
-      版本：v4.0 - r.c. 1<br>
+      版本：v4.0 - r.c. 2<br>
       类型：3D 动作 Roguelite<br>
       剧情 10 夜，6 种结局（第 5 夜堂主、第 10 夜无常为 BOSS）；无尽每夜加量（每夜总量 +10%，同屏上限 20→30），每 4 夜一个 BOSS（BOSS 不占难度怪数）；第 20 夜清场后可选「下一夜」或「危险堂口」。<br><br>
       <span class="hl">危险堂口</span>（4.0 · 第 20 夜后可选）：模仿武士零的五关连战——一击即倒（没有血条、护盾不算数，只有闪避无敌帧能穿伤害）；倒下 → 2 秒「任务失败」→ 重开当前这一关；按住 右键 / L（手机「缓」键）减缓时间（世界 0.24×、自己 0.88×，耗能量、停手回能）；每关 3 波，枪手三连发带散射、盾卫正面完全格挡、自爆兵范围更大、刺客更频繁贴身；通关按倒下次数与用时评 S/A/B/C/D 并发夜钱。<br><br>
@@ -310,7 +331,8 @@
       <span class="hl">评分版</span>：打中敌人时右侧出现评级，从 F 到 SSS+ 共十档，下面是这一轮累计伤害。<br><br>
       <span class="hl">剧情</span>：每夜开局与陈九、阿水、堂口的人对话，回答会改变结局，也影响夜钱和物品。<br><br>
       箱子分普通、古老（60 银元）、禁忌（割 18% 上限的血）。刀能劈开子弹弹回去。<br><br>
-      <span class="hl">自动开箱</span>：按 M 弹出手动 / 自动。自动会按 稀有度（传说 &gt; 史诗 &gt; 稀有 &gt; 普通，诅咒最后）→ 能升级 / 叠加 → 卡牌 / 遗物 / 技能 / 强化 / 帮手 / 物品 → 银元回血 打分，每箱选最高分的一件；同分随机；银元和血量够的箱全开，1 秒内完成。
+      <span class="hl">自动开箱</span>：按 M 弹出手动 / 自动。自动会按 稀有度（传说 &gt; 史诗 &gt; 稀有 &gt; 普通，诅咒最后）→ 能升级 / 叠加 → 卡牌 / 遗物 / 技能 / 强化 / 帮手 / 物品 → 银元回血 打分，每箱选最高分的一件；同分随机；银元和血量够的箱全开，1 秒内完成。<br><br>
+      <span class="hl">本地版 / 在线版</span>（r.c. 2）：打开游戏先在启动屏二选一——<b>在线预览</b>走 GitHub Pages 在线版（存档留在浏览器 localStorage）；<b>下载本地exe</b>下载 Windows 安装程序 CleanNight-Setup.exe：安装后从桌面 / 开始菜单「码头·清夜」启动，由本地程序拉起本机服务挂网页并常驻系统托盘（右键：打开游戏 / 打开存档目录 / 复制地址 / 退出），存档写入 data\save.json（JSON 文件，可自行备份）；本地版启动屏的「在线预览」在新标签打开 GitHub Pages。两版存档互相独立，可用「设置 → 导出 / 导入存档」搬运。
     </div>
     <div class="thin"></div>
     <div class="row"><button class="btn" id="aboutClose">关闭</button></div>
@@ -502,6 +524,7 @@
 
 <script src="js/vendor/three.min.js"></script>
 <script src="js/data.js"></script>
+<script src="js/local.js"></script>
 <script src="js/core.js"></script>
 <script src="js/render3d.js"></script>
 <script src="js/run.js"></script>

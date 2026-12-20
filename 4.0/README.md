@@ -2,9 +2,9 @@
 
 清夜开堂，天亮收尸。
 
-版本：**v4.0 - r.c. 1**
+版本：**v4.0 - r.c. 2**
 
-4.0 在 3.0 的 3D 夜码头上：剧情拉长到 10 夜 6 结局、视角精简为 平行 / 背后 两种、无尽逐夜加量并在第 20 夜后开放「危险堂口」（武士零式一击即倒挑战）、M 键弹 手动 / 自动 开箱。three.js r149 本地内置，无外部美术和音频资源。
+4.0 在 3.0 的 3D 夜码头上：剧情拉长到 10 夜 6 结局、视角精简为 平行 / 背后 两种、无尽逐夜加量并在第 20 夜后开放「危险堂口」（武士零式一击即倒挑战）、M 键弹 手动 / 自动 开箱；r.c. 2 起有 Windows 本地版（安装程序 CleanNight-Setup.exe：本地程序拉起服务挂网页，存档写 data\save.json）。three.js r149 本地内置，无外部美术和音频资源。
 
 ## 4.0 新内容（v4.0 - r.c. 1）
 
@@ -53,6 +53,48 @@
 - **铺子**：兵刃 / 起始卡 / 技艺 / 行装 / 根基，五类页签，只在主页进入。
 - **存档**：沿用 `cn2:` 命名空间，2.0 的存档直接可用。
 
+## r.c. 2：本地版（Windows 安装程序）与启动选择屏
+
+打开 4.0 加载完 logo 后先停在新加的**启动选择屏**（`#launchSel`，三端统一），二选一：
+
+| 入口 | 做什么 |
+|---|---|
+| **在线预览** | 走 GitHub Pages 在线版，直接进正常流程（首次先选移动端 / 电脑端，之后进主页）；在线版存档留在浏览器 localStorage |
+| **下载本地exe** | 下载 Windows 安装程序 `CleanNight-Setup.exe`（GitHub Release 资产：`https://github.com/czy-cmd/clean-night/releases/latest/download/CleanNight-Setup.exe`）。安装后本地文件启动，本地程序拉起服务挂网页 |
+
+本地版（`CN_LOCAL.on === true`，本地服务返回 index.html 时在 `</head>` 前注入 `window.__CN_LOCAL__`）里，选择屏换成：**进入本地版** + **在线预览（GitHub Pages，新标签打开）**，底部注明「已安装本地版 · 存档写入 data\save.json」。
+
+### 安装程序（Inno Setup 6）
+- 源码在 `4.0/installer/`：`launcher.py`（本地程序）、`setup.iss`（安装脚本）、`build.py`（一键构建）、`make_icon.py`（app.ico）、`使用说明.txt`、`ChineseSimplified.isl`；产物在 `installer/dist/` 并复制一份到 `4.0/CleanNight-Setup.exe`（不进 Pages 仓库，走 GitHub Release）。
+- 中文向导；默认装到 `%LOCALAPPDATA%\Programs\CleanNight`（当前用户，无需管理员）；可选桌面快捷方式（默认勾选）；开始菜单组「码头·清夜」放 游戏 / 在线预览（GitHub Pages）/ 使用说明 / 卸载；写入 HKCU 卸载项（设置 → 应用 可卸载）；图标 `app.ico`（墨夜底 + 金边楷体「清」+ 朱红「夜」印）。
+- 安装内容：`CleanNight.exe`（约 8 MB，PyInstaller 单文件）+ `web\`（4.0 网页 17 个文件）+ `app.ico` + `使用说明.txt`。
+- 覆盖安装 / 升级先结束正在运行的 `CleanNight.exe`，不动 `data\` 存档。
+- 卸载前自动结束 `CleanNight.exe`；图形卸载会问是否一并删除 `data\`（选「否」保留存档，静默卸载默认保留）。
+
+### CleanNight.exe（本地程序）
+- 只绑 `127.0.0.1`，默认 `http://127.0.0.1:4173/`（被占则顺延到 4188）；启动后自动用默认浏览器打开游戏。
+- **系统托盘常驻**（无控制台、无窗口；纯 ctypes `Shell_NotifyIconW`）：左键单击 / 双击 = 打开游戏；右键菜单 = 打开游戏 / 打开存档目录 / 复制访问地址 / 退出（停止本地服务）；启动气泡提示存档位置。
+- **单实例**：命名互斥量 `Local\CleanNightLocal_v4` + `%LOCALAPPDATA%\CleanNight\runtime.json` 记端口；再次双击只打开浏览器后退出。
+- 页面由本地服务返回，静态文件来自 `安装目录\web\`；`GET /api/ping` 自报版本与存档位置。
+
+### JSON 存档
+- 本地版主存档是普通 JSON 文件：`安装目录\data\save.json`（安装目录不可写时退到 `%LOCALAPPDATA%\CleanNight\data\save.json`）。
+- 前端 `js/local.js` 桥接：`CN_LOCAL.read()` 同步 `GET /api/save` 启动时读入，`CN_LOCAL.write()` 同步 `POST /api/save` 每次保存立即落盘；本地模式下 `SAVE.load / save / reset / adopt` **只认这个 JSON**（文件不存在 = 新档；删掉 json 即重置；旧 localStorage 数据不会被本地版读取）。
+- 服务端原子写（tmp + fsync + `os.replace`），每次写入前把上一份留成 `save.json.bak`；json 损坏时改名 `save.json.bad-日期时间` 并尝试用 `.bak` 恢复。
+- 仅接受 `Host: 127.0.0.1:端口 / localhost:端口`；`POST` 校验同源 `Origin`；请求体上限 4 MB；不做跨域开放。
+- 在线版（GitHub Pages）不注入 `__CN_LOCAL__`，`js/local.js` 整体不生效，一切照旧走 localStorage；两版存档独立，可用「设置 → 导出 / 导入存档」搬运（本地版导入合并结果同样写回 JSON）。
+
+### 重新构建本地版
+依赖：Python 3.11 + PyInstaller 6 + Inno Setup 6（`ISCC.exe`）。
+
+```
+cd 4.0\installer
+C:\Users\54215\AppData\Local\Programs\Python\Python311\python.exe build.py
+# 产物：installer\dist\CleanNight-Setup.exe（约 9.6 MB），并复制到 4.0\CleanNight-Setup.exe
+```
+
+---
+
 ## r.c. 5 / 6：开局抽血（前 3 次免费）/ 暂停保存
 
 - **开局抽血**：选完难度、选完模式后先进入抽血页，抽本局初始最大 HP。
@@ -90,13 +132,8 @@
 
 ## 本地运行
 
-直接打开 `index.html` 即可；若浏览器限制本地脚本，可在本目录执行：
-
-```bash
-python -m http.server 8123
-```
-
-访问 http://127.0.0.1:8123/ 。
+- 在线版：直接打开 `index.html`（或 `python -m http.server 8123` 后访问 http://127.0.0.1:8123/ ）——没有本地服务注入，选择屏点「在线预览」进游戏，存档走 localStorage。
+- 本地版：运行 `CleanNight-Setup.exe` 安装后从桌面 / 开始菜单「码头·清夜」启动（或直接跑 `installer\app\CleanNight.exe`，需与 `web\` 同目录）。
 
 ## 第三方
 
