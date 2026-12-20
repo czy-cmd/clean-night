@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05080a">
+<meta name="description" content="码头·清夜 4.0，3D 夜码头动作游戏。">
+<title>码头·清夜 4.0</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage"><canvas id="cv"></canvas></div>
+<div id="grade"></div>
+<div id="hitflash"></div>
+<div id="lowhp"></div>
+
+<!-- Boot -->
+<div class="screen on" id="boot">
+  <div class="logo">
+    <div class="lgline"><i></i><span>CLEAN NIGHT</span><i></i></div>
+    <div class="lgmain">码头<span class="lgdot">·</span>清夜</div>
+    <div class="lgseal">清</div>
+  </div>
+  <div class="sub">v4.0 - r.c. 1</div>
+  <div class="barwrap"><div id="bootBar"></div></div>
+  <div class="tip">清夜开堂，天亮收尸</div>
+</div>
+
+<!-- 主页 -->
+<div class="screen" id="home">
+  <div class="homewrap">
+    <div class="hlogo">
+      <div class="hltop"><i></i><span>CLEAN&nbsp;NIGHT</span><i></i></div>
+      <div class="hlcn">码头<span class="hldot">·</span>清夜</div>
+      <div class="hlbot">清 夜 开 堂　天 亮 收 尸</div>
+      <div class="hlseal">清<br>夜</div>
+    </div>
+    <div class="hbtns">
+      <button class="hbtn main" id="hmStart">开始游戏</button>
+      <button class="hbtn shop" id="hmShop">清夜铺子</button>
+      <button class="hbtn" id="hmSet">设　置</button>
+      <button class="hbtn" id="hmAbout">关　于</button>
+    </div>
+    <div class="hver" id="hmVersion">v4.0 - r.c. 1</div>
+  </div>
+</div>
+
+<!-- 存档（Minecraft 式：创建新的存档 / 使用旧存档） -->
+<div class="screen" id="saves">
+  <div class="panel sv-panel">
+    <div class="sv-head">
+      <div>
+        <div class="ptitle" style="text-align:left">存　档</div>
+        <div class="psub" style="text-align:left;margin-top:6px">选一份旧档接着打，或者开一份新的</div>
+      </div>
+      <button class="btn ghost sv-back" id="svBack">返回码头</button>
+    </div>
+    <div class="sv-list" id="svList"></div>
+    <div class="sv-foot">
+      <button class="btn gold sv-new" id="svNew"><span class="plus">＋</span>创建新的存档</button>
+    </div>
+  </div>
+</div>
+
+<!-- 难度选择 -->
+<div class="screen" id="diffSel">
+  <div class="panel df-panel">
+    <div class="ptitle">选择难度</div>
+    <div class="psub" id="dfSub">每夜总怪数按档位走，场上同时最多 20 只（BOSS 另算）· 阵亡可复活：有还魂 / 船票原地再战，否则保留物品从第一夜重来；XHigh 无道具则删档</div>
+    <div class="diff-grid" id="dfList"></div>
+    <div class="row" style="margin-top:18px">
+      <button class="btn ghost" id="dfBack">返回</button>
+    </div>
+  </div>
+</div>
+
+<!-- 模式选择 -->
+<div class="screen" id="modeSel">
+  <div class="panel" style="max-width:min(94vw,720px)">
+    <div class="ptitle">走哪条路</div>
+    <div class="psub" id="mdSub">先在码头把东西备齐</div>
+    <div class="md-diff" id="mdDiff"></div>
+    <div class="thin"></div>
+    <div class="modes">
+      <div class="modecard" id="mdStory">
+        <div class="mtag">剧情</div>
+        <div class="mname">剧情模式</div>
+        <div class="mdesc">跟陈九守五夜码头。<br>每夜有对话，选择影响结局。</div>
+        <div class="mbest" id="mdStoryBest"></div>
+      </div>
+      <div class="modecard" id="mdStage">
+        <div class="mtag">无尽</div>
+        <div class="mname">无尽模式</div>
+        <div class="mdesc">没有尽头，一夜比一夜难。<br>能走多远走多远。</div>
+        <div class="mbest" id="mdStageBest"></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:18px">
+      <button class="btn ghost" id="mdBack">返回</button>
+    </div>
+  </div>
+</div>
+
+<!-- 开局抽血（r.c.5） -->
+<div class="screen" id="gacha">
+  <div class="panel gc-panel">
+    <div class="ptitle">开局抽血</div>
+    <div class="psub" id="gcSub">抽到多少血，本局初始最大 HP 就是多少</div>
+    <div class="gc-stage">
+      <div class="gc-num idle" id="gcNum">？</div>
+      <div class="gc-unit">初 始 最 大 HP</div>
+      <div class="gc-meta"><span>夜钱 <b id="gcMoney">0</b></span><span>免费次数 <b id="gcLeft">3</b> / 3</span></div>
+    </div>
+    <div class="gc-tip" id="gcTip">前 3 次免费 · 之后每次重抽 40 夜钱 · 血量 10~1000 随机</div>
+    <div class="thin"></div>
+    <div class="row gc-btns">
+      <button type="button" class="btn gold" id="gcDraw">抽一次 · 40 夜钱</button>
+      <button type="button" class="btn gold hidden" id="gcRedraw">重抽 · 40 夜钱</button>
+      <button type="button" class="btn gold hidden" id="gcConfirm">确　认</button>
+      <button type="button" class="btn ghost" id="gcQuit">退出</button>
+    </div>
+  </div>
+</div>
+
+<!-- 剧情对话（多轮分支） -->
+<div class="screen" id="dialog">
+  <div class="dlgwrap">
+    <div class="dlgwho"><span class="dot"></span><span id="dlgName">陈九（老鸦）</span></div>
+    <div class="dlgtext" id="dlgText"></div>
+    <div class="dlgopts" id="dlgOpts"></div>
+  </div>
+</div>
+
+<!-- 设置（r.c.3 重做：分组 + 开关 + 分段控件 + 存档管理） -->
+<div class="screen" id="settings">
+  <div class="panel set-panel">
+    <div class="set-head">
+      <div class="set-head-ic" id="setHeadIc"></div>
+      <div class="set-head-tx">
+        <div class="set-title">设　置</div>
+        <div class="set-sub" id="setSub">改了立刻生效　·　存档在每夜开始时自动记下</div>
+      </div>
+      <button class="set-x" id="setBackTop" aria-label="返回">✕</button>
+    </div>
+    <div class="set-body" id="setBody">
+
+      <div class="ssec">
+        <div class="ssec-h"><i></i><span>画面与视角</span></div>
+        <div class="srow">
+          <div class="srow-l"><div class="srow-k">视角模式</div><div class="srow-d">F5 或 V 也能切；两种视角：平行 / 背后（背后跟随移动方向）</div></div>
+          <div class="seg" data-seg="view">
+            <button type="button" data-val="side">平行</button>
+            <button type="button" data-val="back">背后</button>
+          </div>
+        </div>
+        <div class="srow">
+          <div class="srow-l"><div class="srow-k">画质</div><div class="srow-d">帧率不稳就调到省电，自动会看设备</div></div>
+          <div class="seg" data-seg="quality">
+            <button type="button" data-val="auto">自动</button>
+            <button type="button" data-val="high">高</button>
+            <button type="button" data-val="low">省电</button>
+          </div>
+        </div>
+        <div class="srow">
+          <div class="srow-l"><div class="srow-k">自动索敌</div><div class="srow-d">挥刀时自动转向最近的敌人</div></div>
+          <button type="button" class="sw" data-sw="aim" role="switch" aria-checked="true"><i></i></button>
+        </div>
+        <div class="srow">
+          <div class="srow-l"><div class="srow-k">屏幕震动</div><div class="srow-d">受击、暴击、BOSS 落地时的镜头震动</div></div>
+          <button type="button" class="sw" data-sw="shake" role="switch" aria-checked="true"><i></i></button>
+        </div>
+      </div>
+
+      <div class="ssec">
+        <div class="ssec-h"><i></i><span>操作与反馈</span></div>
+        <div class="srow">
+          <div class="srow-l"><div class="srow-k">操作方式</div><div class="srow-d">键鼠全键盘操作；触屏会显示摇杆与实体按键</div></div>
+          <div class="seg" data-seg="mode">
+            <button type="button" data-val="desktop">键鼠</button>
+            <button type="button" data-val="mobile">触屏</button>
+          </div>
+        </div>
+        <div class="srow">
+          <div class="srow-l"><div class="srow-k">音效</div><div class="srow-d">劈砍、受伤、开箱的合成音</div></div>
+          <button type="button" class="sw" data-sw="sfx" role="switch" aria-checked="true"><i></i></button>
+        </div>
+        <div class="srow">
+          <div class="srow-l"><div class="srow-k">触屏震动</div><div class="srow-d">触屏设备受击时轻震一下</div></div>
+          <button type="button" class="sw" data-sw="haptics" role="switch" aria-checked="true"><i></i></button>
+        </div>
+      </div>
+
+      <div class="ssec">
+        <div class="ssec-h"><i></i><span>存档管理</span></div>
+        <div class="srow">
+          <div class="srow-l"><div class="srow-k">导出存档</div><div class="srow-d">夜钱、解锁、结局和未完成的对局打包成加密 JSON</div></div>
+          <button type="button" class="btn mini" id="setExport">导出</button>
+        </div>
+        <div class="srow">
+          <div class="srow-l"><div class="srow-k">导入存档</div><div class="srow-d">读取之前导出的加密 JSON，先与当前存档合并再刷新：旧档按份独立加入，同一份才替换；夜钱、等级取大，结局图鉴取并</div></div>
+          <button type="button" class="btn mini" id="setImport">导入</button>
+        </div>
+        <div class="srow srow-danger">
+          <div class="srow-l"><div class="srow-k">清空存档</div><div class="srow-d">夜钱、解锁、结局、旧档全部清掉，不能恢复</div></div>
+          <button type="button" class="btn danger mini" id="setWipe">清空</button>
+        </div>
+      </div>
+
+      <div class="set-status" id="setStatus"></div>
+    </div>
+    <div class="set-foot">
+      <span id="setVer">v4.0 - r.c. 1</span>
+      <button type="button" class="btn ghost mini" id="setBack">返回</button>
+    </div>
+  </div>
+  <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+</div>
+
+<!-- 平台选择 -->
+<div class="screen" id="platform">
+  <div class="ptitle">码头·清夜</div>
+  <div class="psub">选择操作方式</div>
+  <div class="opts">
+    <div class="opt" id="optMobile" data-mode="mobile">
+      <div class="rec hidden">推荐</div>
+      <div class="ic">◍</div>
+      <div class="nm">移动端</div>
+      <div class="ds">左摇杆移动<br>实体攻击键 / 跳跃 / 闪避 / 技能</div>
+    </div>
+    <div class="opt" id="optDesktop" data-mode="desktop">
+      <div class="rec hidden">推荐</div>
+      <div class="ic">⌨</div>
+      <div class="nm">电脑端</div>
+      <div class="ds">A D 移动，空格跳，左键 / J 攻击<br>技能结印：按 W A S D</div>
+    </div>
+  </div>
+  <div class="tagline" id="platHint"></div>
+  <div class="platback"><button class="btn ghost" id="platBack">返回</button></div>
+</div>
+
+<!-- 通用确认 -->
+<div class="screen" id="modal">
+  <div class="panel">
+    <div class="ptitle" id="modalTitle">提示</div>
+    <div class="psub" id="modalBody"></div>
+    <div class="thin"></div>
+    <div class="row">
+      <button class="btn" id="modalYes">确定</button>
+      <button class="btn ghost" id="modalNo">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 清夜铺子（独立 5 页签） -->
+<div class="screen" id="shop">
+  <div class="panel shop-panel">
+    <div class="shop-head">
+      <div>
+        <div class="ptitle" style="text-align:left;font-size:26px">清夜铺子</div>
+        <div class="psub" style="text-align:left;margin-top:6px">只在码头开张，不进对局</div>
+      </div>
+      <div style="text-align:right">
+        <div class="money-tag">夜钱 <b id="shopMoney">0</b></div>
+        <div class="best" id="shopBest">历史最佳：—</div>
+      </div>
+    </div>
+    <div class="shop-tabs" id="shopTabs"></div>
+    <div class="shop-summary">
+      <span id="shopCount">已解锁 0 / 0</span>
+      <span id="shopHint">点一下买下，满了会置灰</span>
+    </div>
+    <div class="shop-body" id="shopBody"></div>
+    <div class="shopfoot">
+      <button class="btn ghost" id="shopBack">返回码头</button>
+    </div>
+  </div>
+</div>
+
+<!-- 暂停 -->
+<div class="screen" id="pause">
+  <div class="panel">
+    <div class="ptitle">暂停</div>
+    <div class="psub">当前这局暂停　·　每夜开始自动存档；结束游戏时可再选「保存」存成一份旧档</div>
+    <div class="thin"></div>
+    <div class="col">
+      <button class="btn gold" id="pResume">继续游戏</button>
+      <button class="btn danger" id="pEnd">结束游戏</button>
+    </div>
+  </div>
+</div>
+
+<!-- 关于 -->
+<div class="screen" id="about">
+  <div class="panel" style="max-width:560px;max-height:90vh;overflow-y:auto">
+    <div class="ptitle">码头·清夜 4.0</div>
+    <div class="psub">清夜开堂，天亮收尸</div>
+    <div class="thin"></div>
+    <div class="abouttxt">
+      版本：v4.0 - r.c. 1<br>
+      类型：3D 动作 Roguelite<br>
+      剧情 10 夜，6 种结局（第 5 夜堂主、第 10 夜无常为 BOSS）；无尽每夜加量（每夜总量 +10%，同屏上限 20→30），每 4 夜一个 BOSS（BOSS 不占难度怪数）；第 20 夜清场后可选「下一夜」或「危险堂口」。<br><br>
+      <span class="hl">危险堂口</span>（4.0 · 第 20 夜后可选）：模仿武士零的五关连战——一击即倒（没有血条、护盾不算数，只有闪避无敌帧能穿伤害）；倒下 → 2 秒「任务失败」→ 重开当前这一关；按住 右键 / L（手机「缓」键）减缓时间（世界 0.24×、自己 0.88×，耗能量、停手回能）；每关 3 波，枪手三连发带散射、盾卫正面完全格挡、自爆兵范围更大、刺客更频繁贴身；通关按倒下次数与用时评 S/A/B/C/D 并发夜钱。<br><br>
+      <span class="hl">开局抽血</span>：新建对局选完难度、模式后，先抽本局初始最大 HP：<b>前 3 次免费</b>，之后每次重抽 40 夜钱、不限次数（只要夜钱够），10~1000 随机；抽完可 重抽 / 确认 / 退出，抽到多少血就是多少血（回满），行装与强化的加血再叠在上面；不可跳过，「再来一局」也要重抽，读旧档不抽。<br><br>
+      <span class="hl">难度与存档</span>：开始游戏先选存档（新建 / 旧档），再选难度 Low（1~5）/ High（10~20）/ Max（30~40）/ Plus（50~60）/ XHigh（养老 70~82、职业 100~150）。每夜总怪数按档位随机，场上同时最多 20 只，少于 5 只立刻补到 20 或补完预算；BOSS 另外单算。阵亡后：有还魂 / 船票可「使用道具复活」原地满状态接着打；没有道具且不是 XHigh 可「复活」，除剧情外全部保留、从第一夜重来；XHigh 无道具只能离开并删档。每夜开始自动存档；暂停 → 结束游戏 有 结束 / 保存 / 取消，点「保存」把当前这局存成一份旧档并回主页。<br><br>
+      <span class="hl">电脑端</span>（全键盘，无屏幕按键）：A D 移动 / <b>空格</b>跳 / 鼠标左键或 <b>J</b> 攻击 / <b>Shift</b> 闪避 / <b>I O P</b> 技能 / E 用物品 / <b>F</b> 开箱 / <b>M</b> 开箱（弹 手动 / 自动：手动逐个三选一，自动 1 秒内全开并拿每箱最好的） / <b>K</b> 黑市 / 1–6 或滚轮换武器 / L 下一夜 / <b>F5</b> 或 V 切换视角 / <b>F11</b> 全屏 / H 自由视角 / ESC 暂停<br><br>
+      <span class="hl">视角</span>：F5 或 V 在 平行视角 / 背后视角 两种之间切换（第一人称已移除），背后视角跟随移动方向。<br><br>
+      <span class="hl">技能结印</span>：按技能键后出现 4~12 个方向，4~8 秒内按 W A S D 依次输入；错键扣 0.55 秒，超时散印。触屏直接释放。<br><br>
+      <span class="hl">触屏</span>：左摇杆移动，右下攻击键，另有跳跃、闪避、技能、开箱、黑市（危险堂口里换成「缓」键）；提示走左下角字幕。<br><br>
+      <span class="hl">评分版</span>：打中敌人时右侧出现评级，从 F 到 SSS+ 共十档，下面是这一轮累计伤害。<br><br>
+      <span class="hl">剧情</span>：每夜开局与陈九、阿水、堂口的人对话，回答会改变结局，也影响夜钱和物品。<br><br>
+      箱子分普通、古老（60 银元）、禁忌（割 18% 上限的血）。刀能劈开子弹弹回去。<br><br>
+      <span class="hl">自动开箱</span>：按 M 弹出手动 / 自动。自动会按 稀有度（传说 &gt; 史诗 &gt; 稀有 &gt; 普通，诅咒最后）→ 能升级 / 叠加 → 卡牌 / 遗物 / 技能 / 强化 / 帮手 / 物品 → 银元回血 打分，每箱选最高分的一件；同分随机；银元和血量够的箱全开，1 秒内完成。
+    </div>
+    <div class="thin"></div>
+    <div class="row"><button class="btn" id="aboutClose">关闭</button></div>
+  </div>
+</div>
+
+<!-- 结束确认 -->
+<div class="screen" id="confirmEnd">
+  <div class="panel">
+    <div class="ptitle" style="font-size:20px">结束本局？</div>
+    <div class="psub">「结束」按已过夜数结算夜钱；「保存」存成一份旧档并回主页，读档从当前这一夜开头重打</div>
+    <div class="thin"></div>
+    <div class="row">
+      <button class="btn danger" id="ceYes">结束</button>
+      <button class="btn gold" id="ceSave">保存</button>
+      <button class="btn ghost" id="ceNo">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 按 M：开箱方式（r.c.7） -->
+<div class="screen" id="chestAsk">
+  <div class="panel ca-panel">
+    <div class="ptitle">开 箱</div>
+    <div class="ca-sub2" id="caSub">
+      <div class="ca-line"><b>手动</b><span>逐个开，每次三选一</span></div>
+      <div class="ca-line"><b>自动</b><span>1 秒内全部开完，每箱自动拿最好的</span></div>
+    </div>
+    <div class="ca-meta" id="caMeta">场上 0 个箱子　·　现在能开 0 个</div>
+    <div class="thin"></div>
+    <div class="row ca-btns">
+      <button type="button" class="btn gold" id="caManual">手动</button>
+      <button type="button" class="btn gold" id="caAuto">自动</button>
+    </div>
+    <div class="ca-tip">ESC 取消</div>
+  </div>
+</div>
+
+<!-- 第 20 夜：下一夜 / 危险堂口（4.0） -->
+<div class="screen" id="night20">
+  <div class="panel n20-panel">
+    <div class="ptitle">第 20 夜已过</div>
+    <div class="psub" id="n20Sub">继续「下一夜」，或拐进「危险堂口」：一击即倒，五关连战，倒下就重来</div>
+    <div class="n20-warn">危险堂口：没有血条、没有复活，被碰一下就「任务失败」重开本关；按住 右键 / L 可减缓时间。</div>
+    <div class="thin"></div>
+    <div class="row n20-btns">
+      <button type="button" class="btn gold" id="n20Next">下一夜</button>
+      <button type="button" class="btn danger" id="n20Danger">危险堂口</button>
+    </div>
+    <div class="ca-tip">ESC 返回</div>
+  </div>
+</div>
+
+<!-- 宝箱 / 黑市 -->
+<div class="screen" id="pick">
+  <div class="panel" style="max-width:min(94vw,780px);max-height:92vh;overflow-y:auto">
+    <div class="ptitle" id="pickTitle">宝箱</div>
+    <div class="psub" id="pickSub">挑一件</div>
+    <div class="choices" id="pickChoices"></div>
+  </div>
+</div>
+
+<!-- 结算 -->
+<div class="screen" id="result">
+  <div class="panel" style="min-width:min(92vw,520px)">
+    <div style="text-align:center">
+      <div class="head" id="resHead">倒在第 1 夜</div>
+      <div class="ending" id="resEnding"></div>
+      <div id="resRateWrap" class="hidden">
+        <div class="ratelbl" style="margin-top:20px">评级</div>
+        <div class="rate" id="resRate">S</div>
+      </div>
+      <div class="stats" id="resStats"></div>
+      <div class="money" id="resMoney"></div>
+    </div>
+    <div class="thin"></div>
+    <div class="row">
+      <button class="btn gold hidden" id="resRevive">使用道具复活</button>
+      <button class="btn gold" id="resAgain">再来一局</button>
+      <button class="btn" id="resMode">回到主页</button>
+    </div>
+  </div>
+</div>
+
+<!-- 收工 -->
+<div class="screen" id="thanks">
+  <div class="panel" style="background:transparent;border:none;box-shadow:none">
+    <div style="text-align:center">
+      <div class="ptitle" style="font-size:34px">收工</div>
+      <div class="psub" style="margin-top:16px">天亮收尸。改日再来。</div>
+      <div class="thin" style="margin:28px auto;width:200px"></div>
+      <div class="row"><button class="btn ghost" id="thanksBack">回到码头</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- HUD 层：全屏自适应 -->
+<div id="layer">
+  <div id="hud">
+    <div class="hud-tl">
+      <div class="night" id="hudNight">第 1 夜</div>
+      <div class="threat" id="hudThreat">威胁 ★</div>
+      <div class="hpwrap"><div class="hpbar" id="hudHp"></div></div>
+      <div class="hptxt" id="hudHpTxt">100 / 100</div>
+      <div class="hudbuffs" id="hudBuffs"></div>
+    </div>
+    <div class="hud-tr">
+      <div class="silver" id="hudSilver">银元 0</div>
+      <div class="helperchip" id="hudHelpers">帮手 0</div>
+      <div class="mobleft" id="hudMob">当前剩余 0 只怪物</div>
+      <div id="freeViewChip" class="hidden">自由视角，攻击锁定</div>
+      <div id="viewBtn">视</div>
+      <div id="pauseBtn">Ⅱ</div>
+    </div>
+    <!-- 危险堂口 HUD（4.0，仅危险堂口显示） -->
+    <div id="dangerHud" class="hidden">
+      <div class="dg-top"><span class="dg-title">危险堂口</span><span class="dg-room" id="dgRoom">第 1 / 5 关 · 前厅 · 第 1/3 波</span></div>
+      <div class="dg-row">
+        <span>倒下 <b id="dgDeaths">0</b></span>
+        <span>用时 <b id="dgTime">0:00</b></span>
+        <span>击杀 <b id="dgKills">0</b></span>
+      </div>
+      <div class="dg-energy"><i id="dgEnergy"></i></div>
+      <div class="dg-tip">一击即倒　·　按住 右键 / L（或「缓」）减缓时间</div>
+    </div>
+    <div id="dangerDead">
+      <div class="dd-title">任务失败</div>
+      <div class="dd-sub">正在重置本关…</div>
+      <div class="dd-barw"><i id="ddBar"></i></div>
+    </div>
+    <div id="bossBar" class="hidden">
+      <div class="bnum"><span id="bossName">堂主</span><span id="bossPhase">一阶段</span></div>
+      <div class="bhpwrap"><div id="bossHp"></div></div>
+    </div>
+    <div class="weap" id="hudWeap">砍刀</div>
+    <div class="weapons" id="hudWeapons"></div>
+    <div class="items" id="hudItems"></div>
+    <div class="skills" id="hudSkills"></div>
+    <div id="combo"></div>
+    <div id="rankBoard">
+      <div class="rb-letter">F</div>
+      <div class="rb-label">伤害</div>
+      <div class="rb-dmg">0</div>
+    </div>
+    <div id="nextHint">下一夜</div>
+    <div id="gameNotice"></div>
+
+    <div id="touch">
+      <div id="joyBase"><div id="joyKnob"></div></div>
+      <button class="tbtn atk" id="tAttack">
+        <span class="ai" id="tAttackIcon">刀</span>
+        <span class="al">攻击</span>
+      </button>
+      <div class="tbtn" id="tDodge">闪避</div>
+      <div class="tbtn" id="tJump">跳</div>
+      <div class="tbtn skill" id="tSkillQ">—</div>
+      <div class="tbtn skill" id="tSkillE">—</div>
+      <div class="tbtn skill" id="tSkillR">—</div>
+      <div class="tbtn" id="tUse">开箱</div>
+      <div class="tbtn" id="tMarket">黑市</div>
+      <div class="tbtn" id="tSlow">缓</div>
+    </div>
+
+    <div id="fade"></div>
+
+    <div id="tut">
+      <div class="sk" id="tutSkip">跳过教程</div>
+      <div class="st" id="tutStep">教程 1 / 3</div>
+      <div class="tx" id="tutText"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 桌面技能结印 -->
+<div id="qte" class="hidden">
+  <div class="qtebox">
+    <div class="qtehead">
+      <span id="qteTitle">结印</span>
+      <span id="qteTimer">4.0s</span>
+    </div>
+    <div class="qtebar"><i id="qteBar"></i></div>
+    <div class="qtetrack" id="qteTrack"></div>
+    <div class="qtehint" id="qteHint">按 W A S D 依次输入，错键扣 0.55 秒，超时散印</div>
+  </div>
+</div>
+
+<div id="rotateHint">横屏按键更好按</div>
+<div id="toast"></div>
+
+<script src="js/vendor/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/render3d.js"></script>
+<script src="js/run.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/danger.js"></script>
+<script src="js/rewards.js"></script>
+<script src="js/qte.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/input.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
