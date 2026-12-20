@@ -7,7 +7,7 @@
 
 /* 版本：每次更新只改 RC_NO 一个数字 */
 const GAME_MAJOR = '3.0';
-const RC_NO = 6;
+const RC_NO = 7;
 const RC_VERSION = 'r.c. ' + RC_NO;
 const GAME_VERSION = 'v' + GAME_MAJOR + ' - ' + RC_VERSION;
 

@@ -48,6 +48,7 @@ function escBack(){
   }
   if(on('confirmEnd')){ showScreen('pause'); return; }
   if(on('gacha')){ gachaExit(); return; }
+  if(on('chestAsk')){ cancelChestAsk(); return; }
   if(on('dialog')) return;
   if(on('pick')) return;
   if(on('about')){ homeScreen(); return; }
@@ -125,7 +126,7 @@ function setupInput(){
     if(e.code === 'KeyR' && !e.repeat) edge.sk2 = true;
     if(e.code === 'KeyE' && !e.repeat) edge.e = true;
     if(e.code === 'KeyF' && !e.repeat) tryInteract();
-    if(e.code === 'KeyM' && !e.repeat) openAllChests();
+    if(e.code === 'KeyM' && !e.repeat) openChestAsk();
     if(e.code === 'KeyJ' && !e.repeat){ if(!(window.QTE && QTE.isActive())) immediateAttack(); }
     if(e.code === 'KeyT' && !e.repeat && window.QTE && QTE.isActive()) QTE.cancel('esc');
   });
@@ -396,6 +397,8 @@ function bindUI(){
   });
 
   on('pResume', function(){ resumeGame(); });
+  on('caManual', function(){ chestAskManual(); });
+  on('caAuto', function(){ chestAskAuto(); });
   on('pEnd', function(){ audioInit(); showScreen('confirmEnd'); });
   on('ceYes', function(){ audioInit(); endRunToHome(); });
   on('ceSave', function(){

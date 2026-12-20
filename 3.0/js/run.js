@@ -480,9 +480,12 @@ function beginNight(){
   G.chests.length = 0;
   G.skipChestWarn = false;
   G.openAll = false;
+  G.openAllAuto = false;
   G.openAllQueue = null;
   G.openAllDone = 0;
   G.openAllSkipped = 0;
+  G.openAllGap = 0;
+  G.openAllPick = [];
   G.swing = null;
   G.spikes.length = 0;
   G.rate = { dmg: 0, t: 0, rank: -1 };

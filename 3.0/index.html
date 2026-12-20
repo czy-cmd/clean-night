@@ -22,7 +22,7 @@
     <div class="lgmain">码头<span class="lgdot">·</span>清夜</div>
     <div class="lgseal">清</div>
   </div>
-  <div class="sub">v3.0 - r.c. 6</div>
+  <div class="sub">v3.0 - r.c. 7</div>
   <div class="barwrap"><div id="bootBar"></div></div>
   <div class="tip">清夜开堂，天亮收尸</div>
 </div>
@@ -42,7 +42,7 @@
       <button class="hbtn" id="hmSet">设　置</button>
       <button class="hbtn" id="hmAbout">关　于</button>
     </div>
-    <div class="hver" id="hmVersion">v3.0 - r.c. 6</div>
+    <div class="hver" id="hmVersion">v3.0 - r.c. 7</div>
   </div>
 </div>
 
@@ -211,7 +211,7 @@
       <div class="set-status" id="setStatus"></div>
     </div>
     <div class="set-foot">
-      <span id="setVer">v3.0 - r.c. 6</span>
+      <span id="setVer">v3.0 - r.c. 7</span>
       <button type="button" class="btn ghost mini" id="setBack">返回</button>
     </div>
   </div>
@@ -298,18 +298,19 @@
     <div class="psub">清夜开堂，天亮收尸</div>
     <div class="thin"></div>
     <div class="abouttxt">
-      版本：v3.0 - r.c. 6<br>
+      版本：v3.0 - r.c. 7<br>
       类型：3D 动作 Roguelite<br>
       剧情 5 夜，4 种结局；无尽每夜加量，每 4 夜一个 BOSS（BOSS 不占难度怪数）。<br><br>
       <span class="hl">开局抽血</span>：新建对局选完难度、模式后，先抽本局初始最大 HP：<b>前 3 次免费</b>，之后每次重抽 40 夜钱、不限次数（只要夜钱够），10~1000 随机；抽完可 重抽 / 确认 / 退出，抽到多少血就是多少血（回满），行装与强化的加血再叠在上面；不可跳过，「再来一局」也要重抽，读旧档不抽。<br><br>
       <span class="hl">难度与存档</span>：开始游戏先选存档（新建 / 旧档），再选难度 Low（1~5）/ High（10~20）/ Max（30~40）/ Plus（50~60）/ XHigh（养老 70~82、职业 100~150）。每夜总怪数按档位随机，场上同时最多 20 只，少于 5 只立刻补到 20 或补完预算；BOSS 另外单算。阵亡后：有还魂 / 船票可「使用道具复活」原地满状态接着打；没有道具且不是 XHigh 可「复活」，除剧情外全部保留、从第一夜重来；XHigh 无道具只能离开并删档。每夜开始自动存档；暂停 → 结束游戏 有 结束 / 保存 / 取消，点「保存」把当前这局存成一份旧档并回主页。<br><br>
-      <span class="hl">电脑端</span>（全键盘，无屏幕按键）：A D 移动 / <b>空格</b>跳 / 鼠标左键或 <b>J</b> 攻击 / <b>Shift</b> 闪避 / <b>I O P</b> 技能 / E 用物品 / <b>F</b> 开箱 / <b>M</b> 连开能开的箱子 / <b>K</b> 黑市 / 1–6 或滚轮换武器 / L 下一夜 / <b>F5</b> 或 V 切换视角 / <b>F11</b> 全屏 / H 自由视角 / ESC 暂停<br><br>
+      <span class="hl">电脑端</span>（全键盘，无屏幕按键）：A D 移动 / <b>空格</b>跳 / 鼠标左键或 <b>J</b> 攻击 / <b>Shift</b> 闪避 / <b>I O P</b> 技能 / E 用物品 / <b>F</b> 开箱 / <b>M</b> 开箱（弹 手动 / 自动：手动逐个三选一，自动 1 秒内全开并拿每箱最好的） / <b>K</b> 黑市 / 1–6 或滚轮换武器 / L 下一夜 / <b>F5</b> 或 V 切换视角 / <b>F11</b> 全屏 / H 自由视角 / ESC 暂停<br><br>
       <span class="hl">视角</span>：F5 或 V 在 平行视角 / 背后视角 / 第一人称 间切换（Minecraft 式），背后视角跟随移动方向。<br><br>
       <span class="hl">技能结印</span>：按技能键后出现 4~12 个方向，4~8 秒内按 W A S D 依次输入；错键扣 0.55 秒，超时散印。触屏直接释放。<br><br>
       <span class="hl">触屏</span>：左摇杆移动，右下攻击键，另有跳跃、闪避、技能、开箱、黑市；提示走左下角字幕。<br><br>
       <span class="hl">评分版</span>：打中敌人时右侧出现评级，从 F 到 SSS+ 共十档，下面是这一轮累计伤害。<br><br>
       <span class="hl">剧情</span>：每夜开局与陈九、阿水、堂口的人对话，回答会改变结局，也影响夜钱和物品。<br><br>
-      箱子分普通、古老（60 银元）、禁忌（割 18% 上限的血）。刀能劈开子弹弹回去。
+      箱子分普通、古老（60 银元）、禁忌（割 18% 上限的血）。刀能劈开子弹弹回去。<br><br>
+      <span class="hl">自动开箱</span>：按 M 弹出手动 / 自动。自动会按 稀有度（传说 &gt; 史诗 &gt; 稀有 &gt; 普通，诅咒最后）→ 能升级 / 叠加 → 卡牌 / 遗物 / 技能 / 强化 / 帮手 / 物品 → 银元回血 打分，每箱选最高分的一件；同分随机；银元和血量够的箱全开，1 秒内完成。
     </div>
     <div class="thin"></div>
     <div class="row"><button class="btn" id="aboutClose">关闭</button></div>
@@ -327,6 +328,24 @@
       <button class="btn gold" id="ceSave">保存</button>
       <button class="btn ghost" id="ceNo">取消</button>
     </div>
+  </div>
+</div>
+
+<!-- 按 M：开箱方式（r.c.7） -->
+<div class="screen" id="chestAsk">
+  <div class="panel ca-panel">
+    <div class="ptitle">开 箱</div>
+    <div class="ca-sub2" id="caSub">
+      <div class="ca-line"><b>手动</b><span>逐个开，每次三选一</span></div>
+      <div class="ca-line"><b>自动</b><span>1 秒内全部开完，每箱自动拿最好的</span></div>
+    </div>
+    <div class="ca-meta" id="caMeta">场上 0 个箱子　·　现在能开 0 个</div>
+    <div class="thin"></div>
+    <div class="row ca-btns">
+      <button type="button" class="btn gold" id="caManual">手动</button>
+      <button type="button" class="btn gold" id="caAuto">自动</button>
+    </div>
+    <div class="ca-tip">ESC 取消</div>
   </div>
 </div>
 

@@ -47,7 +47,7 @@ function homeScreen(){
   if(window.Renderer3D && Renderer3D.setMode) Renderer3D.setMode('menu');
   if(window.QTE && QTE.isActive()) QTE.cancel('home');
   const v = $('#hmVersion');
-  if(v) v.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v3.0 - r.c. 6';
+  if(v) v.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v3.0 - r.c. 7';
 }
 function openModeSelect(){
   state = 'mode';
@@ -595,7 +595,7 @@ function renderSettings(){
   setSw('sfx', !!SAVE.sfx());
   setSw('haptics', !!SAVE.opt('haptics'));
   const sv = $('#setVer');
-  if(sv) sv.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v3.0 - r.c. 6';
+  if(sv) sv.textContent = (typeof GAME_VERSION !== 'undefined') ? GAME_VERSION : 'v3.0 - r.c. 7';
   setAudioOpts(SAVE.sfx(), SAVE.shake(), SAVE.opt('haptics'));
   if(window.Renderer3D && Renderer3D.setQuality) { try{ Renderer3D.setQuality(q); }catch(e){} }
 }
@@ -960,20 +960,188 @@ function openAllChestStep(){
   }
   openChestPanel(false, box.type || 'normal', box);
 }
-function finishAllChests(){
+function finishAllChests(auto){
   if(!G) return;
+  chestAskClearTimer();
   const done = G.openAllDone || 0;
   const skipped = G.openAllSkipped || 0;
+  const wasAuto = !!(auto || G.openAllAuto);
   G.openAll = false;
+  G.openAllAuto = false;
   G.openAllQueue = null;
   G.openAllDone = 0;
   G.openAllSkipped = 0;
-  if(done) noticeAt(G.x, G.y - 70, '开完 ' + done + ' 个' + (skipped ? '，' + skipped + ' 个开不了' : ''), '#e8b46a', 15);
+  G.openAllGap = 0;
+  G.openAllPick = [];
+  if(wasAuto && state === 'game' && !G.over){
+    paused = false;
+    G.iframe = Math.max(G.iframe || 0, 0.25);
+  }
+  if(done) noticeAt(G.x, G.y - 70, (wasAuto ? '自动开完 ' : '开完 ') + done + ' 个' + (skipped ? '，' + skipped + ' 个开不了' : ''), '#e8b46a', 15);
   if(typeof updateHud === 'function') updateHud();
 }
 function stopAllChests(){
-  if(G){ G.openAll = false; G.openAllQueue = null; }
+  chestAskClearTimer();
+  if(G){ G.openAll = false; G.openAllAuto = false; G.openAllQueue = null; G.openAllGap = 0; G.openAllPick = []; }
   if(typeof updateHud === 'function') updateHud();
+}
+
+/* ---------------- 按 M：开箱方式「手动 / 自动」（r.c.7） ----------------
+   手动：逐个开、每次三选一（原连开逻辑）
+   自动：全部能开的箱子在 1 秒内自动开完，每箱按 稀有度 > 能升级/叠加 > 卡牌/遗物/技能/强化/帮手/物品 > 银元回血
+        打分选最好的一件；同分随机；不弹三选一；期间暂停，结束后恢复 */
+const CHEST_ASK_TIME = 1000;
+const CHEST_RAR_RANK = { cursed:0, common:1, rare:2, epic:3, legend:4 };
+let autoChestTimer = null;
+function chestAskClearTimer(){
+  if(autoChestTimer){ clearTimeout(autoChestTimer); autoChestTimer = null; }
+}
+function openChestAsk(){
+  if(!G || state !== 'game' || paused || cutting || G.over) return;
+  if(window.QTE && QTE.isActive()) return;
+  const list = G.chests || [];
+  if(!list.length){ noticeAt(G.x, G.y - 70, '场上没有宝箱', '#8a9099', 14); return; }
+  paused = true;
+  if(typeof guardClicks === 'function') guardClicks(260);
+  const openable = list.filter(canOpenChestNow).length;
+  const meta = $('#caMeta');
+  if(meta) meta.textContent = '场上 ' + list.length + ' 个箱子　·　现在能开 ' + openable + ' 个';
+  showScreen('chestAsk');
+}
+function cancelChestAsk(){
+  showScreen(null);
+  if(state === 'game' && G && !G.over) resumeGame();
+}
+function chestAskManual(){
+  const el = $('#chestAsk');
+  if(state !== 'game' || !G || !el || !el.classList.contains('on')) return;
+  audioInit();
+  showScreen(null);
+  paused = false;
+  openAllChests();
+}
+function chestAskAuto(){
+  const el = $('#chestAsk');
+  if(state !== 'game' || !G || !el || !el.classList.contains('on')) return;
+  audioInit();
+  showScreen(null);
+  paused = false;
+  autoOpenAllChests();
+}
+function chestOptScore(o){
+  if(!o) return -1;
+  const rr = (CHEST_RAR_RANK[o.rar] != null) ? CHEST_RAR_RANK[o.rar] : 1;
+  const id = String(o.id || '');
+  const lt = String(o.levelText || '');
+  const grow = (/Lv\.|→|已有|可叠/.test(lt)) ? 1 : 0;   // 能升级 / 叠加优先
+  let cat = 1;
+  if(id.indexOf('card:') === 0) cat = 6;
+  else if(id.indexOf('relic:') === 0) cat = 5;
+  else if(id.indexOf('skill:') === 0) cat = 4;
+  else if(id.indexOf('boost:') === 0) cat = 4;
+  else if(id.indexOf('helper:') === 0) cat = 3;
+  else if(id.indexOf('item:') === 0) cat = 2;
+  else if(id.indexOf('cash:') === 0 || id.indexOf('curse:') === 0) cat = 0;
+  return rr * 100 + grow * 10 + cat;
+}
+function chestOptUsable(o){
+  if(!o) return false;
+  if(o.cost != null && G.silver < o.cost) return false;
+  if(o.blood != null && G.hp <= o.blood + 1) return false;
+  return true;
+}
+function pickBestChestOpt(opts){
+  const ok = (opts || []).filter(chestOptUsable);
+  if(!ok.length) return null;
+  let top = -Infinity;
+  ok.forEach(function(o){ const sc = chestOptScore(o); if(sc > top) top = sc; });
+  const best = ok.filter(function(o){ return chestOptScore(o) === top; });
+  return best.length === 1 ? best[0] : best[Math.floor(Math.random() * best.length)];
+}
+function autoTakeChest(box){
+  const t = box.type || 'normal';
+  const def = CHEST_TYPES[t] || CHEST_TYPES.normal;
+  if(def.cost > 0) G.silver -= def.cost;
+  if(def.hpCost > 0){
+    const loss = Math.round(G.maxHp * def.hpCost);
+    G.hp = Math.max(1, G.hp - loss);
+    shake(6, 0.2);
+    burst(G.x, G.y - 30, '#c0392b', 16, 240, 3);
+  }
+  G.flash = Math.max(G.flash || 0, 0.10);
+  const opts = (typeof Rewards !== 'undefined' && Rewards.roll) ? Rewards.roll(G, t, 3) : [];
+  const best = pickBestChestOpt(opts);
+  if(best){
+    if(best.blood != null){ G.hp = Math.max(1, G.hp - best.blood); G.hurtT = 0.2; }
+    if(best.cost != null){ G.silver = Math.max(0, G.silver - best.cost); }
+    try{ if(best.apply) best.apply(); }catch(e){ console.error('[autoChest]', e); }
+    (G.openAllPick = G.openAllPick || []).push({ id:best.id, name:best.name, rar:best.rar });
+    const rc = (typeof RARITY !== 'undefined' && RARITY[best.rar] && RARITY[best.rar].color) || '#e8b46a';
+    gameNotice('自动选走 · ' + best.name, rc, 1500);
+    const now = Date.now();
+    if(!G._autoSndAt || now - G._autoSndAt > 110){ G._autoSndAt = now; SFX.pick(); }
+  }
+  const bi = G.chests.indexOf(box);
+  if(bi >= 0) G.chests.splice(bi, 1);
+  G.cleared = true;
+  G.openAllDone = (G.openAllDone || 0) + 1;
+  if(typeof updateHud === 'function') updateHud();
+}
+function autoOpenAllChests(){
+  if(!G || state !== 'game' || cutting || G.over) return;
+  if(window.QTE && QTE.isActive()) return;
+  chestAskClearTimer();
+  const list = (G.chests || []).slice();
+  if(!list.length){ noticeAt(G.x, G.y - 70, '场上没有宝箱', '#8a9099', 14); return; }
+  const rank = { normal:0, ancient:1, cursed:2 };
+  list.sort(function(a,b){ return (rank[a.type] || 0) - (rank[b.type] || 0); });
+  const queue = list.filter(canOpenChestNow);
+  const skipped = list.length - queue.length;
+  if(!queue.length){
+    SFX.hurt();
+    noticeAt(G.x, G.y - 70, '银元或血量不够，' + skipped + ' 个箱子开不了', '#e08b82', 15);
+    return;
+  }
+  G.openAll = true;
+  G.openAllAuto = true;
+  G.openAllQueue = queue;
+  G.openAllDone = 0;
+  G.openAllSkipped = skipped;
+  G.openAllPick = [];
+  G.openAllStart = Date.now();
+  G.openAllEnd = G.openAllStart + 620;   // 截止时间：全部箱子务必在此前开完（留足 1 秒上限余量，卡顿也稳在 1 秒内）
+  // 全部箱子总耗时控制在 1 秒内：相邻间隔按均分算，之后按剩余时间动态压缩，卡顿时剩余箱子在截止后立即一次开完
+  G.openAllGap = queue.length <= 1 ? 0 : Math.max(4, Math.floor(600 / (queue.length - 1)));
+  paused = true;
+  SFX.chest();
+  noticeAt(G.x, G.y - 70, '自动开箱 ' + queue.length + ' 个' + (skipped ? '，跳过 ' + skipped + ' 个' : ''), '#e8b46a', 15);
+  autoChestStep();
+}
+function autoChestStep(){
+  if(!G || !G.openAll || !G.openAllAuto) return;
+  while(true){
+    if(state !== 'game' || G.over){ finishAllChests(true); return; }
+    const q = G.openAllQueue || [];
+    while(q.length && G.chests.indexOf(q[0]) < 0) q.shift();
+    if(!q.length){ finishAllChests(true); return; }
+    const box = q.shift();
+    if(!canOpenChestNow(box)){
+      G.openAllSkipped = (G.openAllSkipped || 0) + 1;
+    } else {
+      autoTakeChest(box);
+      if(!G || state !== 'game' || G.over) return;
+      if(G.won){ finishAllChests(true); showResult(true); return; }
+    }
+    while(q.length && G.chests.indexOf(q[0]) < 0) q.shift();
+    if(!q.length){ finishAllChests(true); return; }
+    const left = (G.openAllEnd || 0) - Date.now();
+    const gap = left <= 0 ? 0 : Math.min(G.openAllGap || 0, Math.floor(left / q.length));
+    if(gap > 0){
+      autoChestTimer = setTimeout(function(){ autoChestTimer = null; autoChestStep(); }, gap);
+      return;
+    }
+    // 已到截止时间：剩下的一次性连续开完，保证总耗时不超过 1 秒
+  }
 }
 
 /* ---------------- 黑市 ---------------- */
